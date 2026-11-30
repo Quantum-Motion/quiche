@@ -446,7 +446,7 @@ class InnerPrepareDFTHC(Bloq):
     keep : QAny, RIGHT
         Keep thresholds for coherent alias sampling.
     sign : QBit, RIGHT
-        1 if the alias term and the sampled entry have opposite signs, :math:`d_i` of
+        1 if the entry i and its alias have opposite signs, :math:`d_i` of
         ``encode_inner_data``. Flips the phase, via a CZ with `compare`, when the
         alias is swapped in.
     compare : QBit, RIGHT
@@ -729,10 +729,6 @@ class InnerPrepareDFTHCAdjoint(Bloq):
         """Define input and/or output registers of the bloq."""
         return self.prepare.signature.adjoint()
 
-    def adjoint(self) -> Bloq:
-        """Get the state preparation undone by this unpreparation."""
-        return self.prepare
-
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for InnerPrepareDFTHCAdjoint."""
         # The adjoints of the parts of `InnerPrepareDFTHC`, without its sign CZ.
@@ -744,6 +740,10 @@ class InnerPrepareDFTHCAdjoint(Bloq):
             self.prepare.cswap.adjoint(): 1,
             self.prepare.hadamards: 1,
         }
+
+    def adjoint(self) -> Bloq:
+            """Get the state preparation undone by this unpreparation."""
+            return self.prepare
 
 
 @attrs.frozen
