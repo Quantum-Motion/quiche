@@ -17,16 +17,9 @@
 from math import ceil, log2, pi
 
 import pytest
-from qualtran.bloqs.qubitization.qubitization_walk_operator import (
-    QubitizationWalkOperator,
-)
-from qualtran.resource_counting.generalizers import ignore_split_join
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-)
+from qualtran.bloqs.qubitization import QubitizationWalkOperator
 
 from quiche.core import Errors, PauliSum
-from quiche.resources import logical_qubit_resources
 from quiche.resources.bloqs import (
     QDRIFT,
     IterativeQPE,
@@ -37,6 +30,11 @@ from quiche.resources.bloqs import (
     TextbookQPE,
     Trotterisation,
     TrotterLadder,
+)
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
 )
 
 
@@ -110,14 +108,12 @@ class TestNaiveQPE:
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_bloq_counts(self, simulation: QDRIFT | Trotterisation, mode: str):
         bloq = NaiveQPE(simulation, mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_qubit_counts(self, simulation: QDRIFT | Trotterisation, mode: str):
         bloq = NaiveQPE(simulation, mode)
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestKitaevQPE:
@@ -127,15 +123,13 @@ class TestKitaevQPE:
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_bloq_counts(self, simulation: QDRIFT | Trotterisation, k: int, mode: str):
         bloq = KitaevQPE(simulation, k, mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("k", range(4))
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_qubit_counts(self, simulation: QDRIFT | Trotterisation, k: int, mode: str):
         bloq = KitaevQPE(simulation, k, mode)
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestIterativeQPE:
@@ -159,28 +153,29 @@ class TestIterativeQPE:
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_bloq_counts(self, simulation: QDRIFT | Trotterisation, k: int, mode: str):
         bloq = IterativeQPE(simulation, k, mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("k", range(4))
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_qubit_counts(self, simulation: QDRIFT | Trotterisation, k: int, mode: str):
         bloq = IterativeQPE(simulation, k, mode)
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestTextbookQPE:
     """Test TextbookQPE class."""
 
     def test_bloq_counts_trotter_ladder(
-        self, simulation: QDRIFT | Trotterisation, h2: PauliSum, budget: Errors
+        self,
+        simulation: QDRIFT | Trotterisation,
+        h2: PauliSum,
+        budget: Errors,
     ):
         num_data = h2.num_qubits
         num_estimation = _get_num_estimation_qubits(budget)
 
         bloq = _make_textbookqpe_trotter(simulation, num_data, num_estimation)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     def test_bloq_count_qubitisation_ladder(self, h2: PauliSum, budget: Errors):
         walk, num_select_qubits, phase_bitsize = _make_qubitisation_walk(h2, budget)
@@ -189,7 +184,7 @@ class TestTextbookQPE:
         num_ancillas = num_select_qubits + phase_bitsize
 
         bloq = _make_textbookqpe_qubitised(walk, num_data, num_estimation, num_ancillas)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     def test_qubit_counts_trotter_ladder(
         self, simulation: QDRIFT | Trotterisation, h2: PauliSum, budget: Errors
@@ -197,9 +192,7 @@ class TestTextbookQPE:
         num_data = h2.num_qubits
         num_estimation = _get_num_estimation_qubits(budget)
         bloq = _make_textbookqpe_trotter(simulation, num_data, num_estimation)
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
     def test_qubit_counts_qubitisation_ladder(self, h2: PauliSum, budget: Errors):
         walk, num_select_qubits, phase_bitsize = _make_qubitisation_walk(h2, budget)
@@ -208,6 +201,4 @@ class TestTextbookQPE:
         num_ancillas = num_select_qubits + phase_bitsize
 
         bloq = _make_textbookqpe_qubitised(walk, num_data, num_estimation, num_ancillas)
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
