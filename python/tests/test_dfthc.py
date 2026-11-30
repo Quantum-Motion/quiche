@@ -400,12 +400,25 @@ class TestInnerQROM:
     @pytest.mark.parametrize(
         ("field", "data", "error_msg"),
         [
-            ("inner_data", ((0,) * (B_SMALL + 1),) * 5, "must have shape"),
-            # Words are ceil(log(B + 1)) + b_k2 + 1 = 2 + 3 + 1 bits wide.
-            ("inner_data", ((2**6,) * (B_SMALL + 1),) * 6, "must fit in"),
-            ("inner_data", ((-1,) * (B_SMALL + 1),) * 6, "must fit in"),
-            ("sign_data", ((0,) * B_SMALL,) * 6, "must have shape"),
-            ("sign_data", ((2,) * (B_SMALL + 1),) * 6, "must be 0 or 1"),
+            (
+                "inner_data",
+                ((0,) * (B_SMALL + 1),) * (R_SMALL * C_SMALL - 1),
+                "must have shape",
+            ),
+            (
+                "inner_data",
+                ((2 ** (B_SMALL.bit_length() + B_K2_SMALL + 1),) * (B_SMALL + 1),)
+                * R_SMALL
+                * C_SMALL,
+                "must fit in",
+            ),
+            ("inner_data", ((-1,) * (B_SMALL + 1),) * R_SMALL * C_SMALL, "must fit in"),
+            ("sign_data", ((0,) * B_SMALL,) * R_SMALL * C_SMALL, "must have shape"),
+            (
+                "sign_data",
+                ((2,) * (B_SMALL + 1),) * R_SMALL * C_SMALL,
+                "must be 0 or 1",
+            ),
         ],
         ids=[
             "too_few_rows",
