@@ -24,6 +24,7 @@ from qualtran import BloqBuilder
 from qualtran.bloqs.basic_gates import CZ
 from qualtran.resource_counting import (
     QECGatesCost,
+    QubitCount,
     get_bloq_callee_counts,
     get_cost_value,
 )
@@ -258,6 +259,11 @@ class TestRotationQROM:
             self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
         )
 
+    def test_qubit_counts(self):
+        actual = get_cost_value(self.qrom, QubitCount())
+        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
+        assert actual == expected
+
     def test_loads_rotation_data(self):
         data = tuple(
             tuple(1000 * (r + 1) + b for b in range(B_SMALL)) for r in range(R_SMALL)
@@ -436,6 +442,11 @@ class TestInnerQROMTail:
         assert_equivalent_bloq_counts(
             self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
         )
+
+    def test_qubit_counts(self):
+        actual = get_cost_value(self.qrom, QubitCount())
+        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
+        assert actual == expected
 
     def test_loads_tail_data(self):
         data = tuple((1000 * (j + 1), j % 2) for j in range(N_SMALL))
