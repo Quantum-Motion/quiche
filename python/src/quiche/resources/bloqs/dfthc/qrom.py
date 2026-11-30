@@ -34,7 +34,7 @@ from qualtran import (
 )
 from qualtran.bloqs.arithmetic import XorK
 from qualtran.bloqs.basic_gates import CNOT, XGate
-from qualtran.bloqs.bookkeeping import Partition
+from qualtran.bloqs.bookkeeping import Allocate, Free, Partition
 from qualtran.bloqs.multiplexers.apply_gate_to_lth_target import ApplyGateToLthQubit
 from qualtran.bloqs.multiplexers.unary_iteration_bloq import UnaryIterationGate
 from qualtran.bloqs.swap_network import SwapWithZero
@@ -749,7 +749,16 @@ class InnerQROAM(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for InnerQROAM."""
-        return {self.qrom: 1, self.swap: 1}
+        return {
+            self.qrom: 1,
+            self.swap: 1,
+            self.index_partition: 1,
+            self.index_partition.adjoint(): 1,
+            self.qrom_targets_partition: 1,
+            self.alias_word_partition: 1,
+            Allocate(QAny(self.qrom_targets_partition.n)): 1,
+            Free(QAny(self.qrom.alias_word_size), dirty=True): self.block_size - 1,
+        }
 
     def build_composite_bloq(
         self,

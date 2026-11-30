@@ -29,6 +29,7 @@ from qualtran import (
 )
 from qualtran.bloqs.arithmetic import LessThanEqual
 from qualtran.bloqs.basic_gates import CZ, CSwap, Hadamard, OnEach, XGate
+from qualtran.bloqs.bookkeeping import Allocate
 from qualtran.bloqs.data_loading import QROAMClean
 from qualtran.bloqs.state_preparation import PrepareUniformSuperposition
 from qualtran.resource_counting import (
@@ -270,6 +271,7 @@ class OuterPrepareDFTHC(Bloq):
             self.inequality_check: 1,
             self.cswap: 1,
             self.hadamards: 1,
+            Allocate(QBit()): 1,
         }
 
     def adjoint(self) -> Bloq:
@@ -309,7 +311,7 @@ class OuterPrepareDFTHC(Bloq):
             self.inequality_check,
             x=soqs["keep"],
             y=soqs["keep_compare_outer"],
-            target=bb.allocate(1),
+            target=bb.allocate(dtype=QBit()),
         )
 
         soqs["compare"], soqs["outer_index"], soqs["alt"] = bb.add(
@@ -604,6 +606,8 @@ class InnerPrepareDFTHC(Bloq):
             self.cswap: 1,
             self.hadamards: 1,
             CZ(): 1,
+            Allocate(QAny(self.rotations_size)): 1,
+            Allocate(QBit()): 1,
         }
 
     def build_composite_bloq(
@@ -637,7 +641,7 @@ class InnerPrepareDFTHC(Bloq):
         soqs["rotations"] = bb.allocate(self.rotations_size)
         soqs |= bb.add_d(self.tail_qrom, **extract_soqs(self.tail_qrom, soqs))
 
-        soqs["compare"] = bb.allocate(1)
+        soqs["compare"] = bb.allocate(dtype=QBit())
 
         soqs["keep_compare_inner"] = bb.add(
             self.hadamards,
@@ -769,7 +773,11 @@ class RotationPrepareDFTHC(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for RotationPrepareDFTHC."""
-        return {self.qrom: 1, XGate(): 3}
+        return {
+            self.qrom: 1,
+            XGate(): 3,
+            Allocate(QBit()): 1,
+        }
 
     def build_composite_bloq(
         self,
@@ -777,7 +785,7 @@ class RotationPrepareDFTHC(Bloq):
         **soqs: SoquetT,
     ) -> dict[str, SoquetT]:
         """Implement bloq decomposition into sub-bloqs."""
-        soqs["non_identity"] = bb.add(XGate(), q=bb.allocate(1))
+        soqs["non_identity"] = bb.add(XGate(), q=bb.allocate(dtype=QBit()))
 
         soqs["G_0"] = bb.add(XGate(), q=soqs["G_0"])
 

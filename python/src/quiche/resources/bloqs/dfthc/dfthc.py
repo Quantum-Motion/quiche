@@ -30,6 +30,7 @@ from qualtran import (
     SoquetT,
 )
 from qualtran.bloqs.block_encoding import BlockEncoding
+from qualtran.bloqs.bookkeeping import Allocate, Free
 from qualtran.bloqs.mcmt import ControlledViaAnd
 from qualtran.bloqs.reflections.prepare_identity import PrepareIdentity
 from qualtran.bloqs.reflections.reflection_using_prepare import ReflectionUsingPrepare
@@ -301,6 +302,8 @@ class DFTHCInnerBlockEncoding(BlockEncoding):
             self.select: 1,
             self.rotation_prep.adjoint(): 1,
             self.inner_prep.adjoint(): 1,
+            Allocate(QBit()): 2,
+            Free(QBit()): 2,
         }
 
     def build_composite_bloq(
@@ -309,7 +312,10 @@ class DFTHCInnerBlockEncoding(BlockEncoding):
         **soqs: SoquetT,
     ) -> dict[str, SoquetT]:
         """Implement bloq decomposition into sub-bloqs."""
-        soqs |= {"succ_inner": bb.allocate(1), "spin": bb.allocate(1)}
+        soqs |= {
+            "succ_inner": bb.allocate(dtype=QBit()),
+            "spin": bb.allocate(dtype=QBit()),
+        }
 
         soqs["amp_rotation"] = soqs.pop("amp_rotation_inner")
         soqs |= bb.add_d(self.inner_prep, **extract_soqs(self.inner_prep, soqs))
@@ -711,6 +717,8 @@ class DFTHCBlockEncoding(BlockEncoding):
             self.t2_reflection: 1,
             self.inner.adjoint(): 1,
             self.outer_prep.adjoint(): 1,
+            Allocate(QBit()): 1,
+            Free(QBit()): 1,
         }
 
     def build_composite_bloq(
@@ -719,7 +727,7 @@ class DFTHCBlockEncoding(BlockEncoding):
         **soqs: SoquetT,
     ) -> dict[str, SoquetT]:
         """Implement bloq decomposition into sub-bloqs."""
-        soqs |= {"succ_outer": bb.allocate(1)}
+        soqs |= {"succ_outer": bb.allocate(dtype=QBit())}
 
         soqs["amp_rotation"] = soqs.pop("amp_rotation_outer")
         soqs |= bb.add_d(self.outer_prep, **extract_soqs(self.outer_prep, soqs))
