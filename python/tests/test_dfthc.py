@@ -359,6 +359,11 @@ class TestInnerQROM:
             self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
         )
 
+    def test_qubit_counts(self):
+        actual = get_cost_value(self.qrom, QubitCount())
+        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
+        assert actual == expected
+
     def test_loads_inner_data(self):
         cbloq = self.qrom.decompose_bloq()
         names = [reg.name for reg in self.qrom.signature.rights()]
