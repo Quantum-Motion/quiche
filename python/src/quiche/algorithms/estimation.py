@@ -20,7 +20,6 @@ from typing import Literal
 from pydantic import PositiveInt
 from pydantic.dataclasses import dataclass
 
-
 type EstimationAlgorithm = TextbookQPE | IterativeQPE | KitaevQPE | NaiveQPE
 
 

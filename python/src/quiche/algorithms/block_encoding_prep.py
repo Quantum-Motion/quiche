@@ -20,7 +20,6 @@ from typing import override
 from pydantic import PositiveInt
 from pydantic.dataclasses import dataclass
 
-
 type BlockEncodingPrep = AliasSampling | ExactRotationTree | QROMRotationTree
 
 
