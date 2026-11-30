@@ -74,8 +74,8 @@ ham = ElectronicHamiltonian(
 from quiche.core import Errors
 
 error = Errors(
-    estimation=1e-2,
-    simulation=1e-3,
+    estimation=1e-1,
+    simulation=1e-2,
     rotations=1e-3,
     state_prep=1e-3,
     overlap=0.9,
