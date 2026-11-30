@@ -17,7 +17,7 @@
 import attrs
 from qualtran import Bloq, BloqBuilder, QAny, Register, Side, Signature, SoquetT
 from qualtran.bloqs.basic_gates import XGate
-from qualtran.bloqs.bookkeeping import Allocate
+from qualtran.bloqs.bookkeeping import Allocate, Join, Split
 from qualtran.bloqs.state_preparation.prepare_base import PrepareOracle
 from qualtran.bloqs.state_preparation.state_preparation_via_rotation import (
     StatePreparationViaRotations,
@@ -129,7 +129,11 @@ class BitstringStatePrep(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph."""
-        bloq_counts = {Allocate(QAny(self.num_qubits)): 1}
+        bloq_counts = {
+            Allocate(QAny(self.num_qubits)): 1,
+            Split(QAny(self.num_qubits)): 1,
+            Join(QAny(self.num_qubits)): 1,
+        }
 
         if num_x := sum(self.bitstring):
             bloq_counts[XGate()] = num_x
