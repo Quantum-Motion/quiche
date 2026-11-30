@@ -461,7 +461,7 @@ print(f"{'Total':<34}{num_qubits:>6,}")
 # because it is measurement-based, so its optimal block size is different.
 #
 # We vary each of $k_1, k_2, k_4, k_5$ in turn, with the others fixed at the values from
-# Section 6.2. This takes about a minute.
+# Section 6.2.
 
 # %%
 BLOCK_SIZES = {
@@ -476,7 +476,7 @@ BLOCK_SIZES = {
 
 
 def scan_block_size(param: str, values: range) -> list[dict[str, Any]]:
-    """Toffolis and qubits of the walk operator as one block size varies."""
+    """Toffolis of the walk operator as one block size varies."""
     rows = []
     for k in values:
         bloq = attrs.evolve(placeholder_walk, **{param: k})
