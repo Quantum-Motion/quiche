@@ -615,7 +615,7 @@ def encode_inner_data(
     num_rows, num_inner = coefficients.shape
     num_bins = num_inner * 2**num_bits_keep
 
-    # Step 1, cumulative distribution of shape (R * C, B + 2).
+    # Step 1: cumulative distribution of shape (R * C, B + 2).
     cumulative = np.cumsum(np.abs(coefficients), axis=1)
     cumulative = np.concatenate(
         [np.zeros((num_rows, 1)), cumulative / cumulative[:, -1:]], axis=1
@@ -625,18 +625,18 @@ def encode_inner_data(
 
     words = []
     for row, row_counts in zip(coefficients, bin_counts, strict=True):
-        # Step 2. The counts are whole bins, so qualtran's own rounding keeps them.
-        alternates, keep_numers, _ = preprocess_probabilities_for_reversible_sampling(
+        # Step 2: the alias table.
+        alt, keep, _ = preprocess_probabilities_for_reversible_sampling(
             row_counts.tolist(), sub_bit_precision=num_bits_keep
         )
-        alt = np.array(alternates, dtype=np.int64)
-        keep = np.array(keep_numers, dtype=np.int64)
+        alt = np.array(alt, dtype=np.int64)
+        keep = np.array(keep, dtype=np.int64)
 
-        # Step 3.
+        # Step 3: sign bit d_i.
         sign = (row < 0).astype(np.int64)
         swap_sign = sign ^ sign[alt]
 
-        # Step 4.
+        # Step 4: pack (alt, keep, d) into 1 word.
         row_words = (alt << (num_bits_keep + 1)) | (keep << 1) | swap_sign
         words.append(tuple(row_words.tolist()))
 
