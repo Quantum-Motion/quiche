@@ -153,15 +153,15 @@ def sampled_coefficients(qroam: InnerQROAM) -> np.ndarray:
     assert qrom.sign_data is not None
     num_inner, num_keep = qrom.num_inner, 2**qrom.num_bits_keep
     sampled = np.zeros((qrom.num_rc, num_inner))
-    for x, (words, signs) in enumerate(
+    for outer_index, (words, signs) in enumerate(
         zip(qrom.inner_data, qrom.sign_data, strict=True)
     ):
         for i, (word, s) in enumerate(zip(words, signs, strict=True)):
             alt, keep, d = map(int, qroam.alias_word_partition.call_classically(x=word))
             # Entry i is kept for `keep` of the values of sigma, and its alias is
             # swapped in for the rest, with the sign flipped by d.
-            sampled[x, i] += keep * (-1) ** s
-            sampled[x, alt] += (num_keep - keep) * (-1) ** (s ^ d)
+            sampled[outer_index, i] += keep * (-1) ** s
+            sampled[outer_index, alt] += (num_keep - keep) * (-1) ** (s ^ d)
     return sampled / (num_inner * num_keep)
 
 
