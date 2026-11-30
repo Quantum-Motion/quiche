@@ -60,10 +60,9 @@
 #
 # A state-vector simulation stores $2^n$ complex amplitudes for $n$ qubits, so the cost
 # grows quickly with the number of qubits and gates. We therefore keep the number of
-# phase bits small, and the whole tutorial takes a few minutes to run.
+# phase bits small in order to keep this tutorial quick.
 
 # %%
-import time
 from math import cos, pi
 from typing import Any
 
@@ -71,7 +70,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
-from random_hamiltonian import generate_random_sq_hamiltonian
 
 from quiche import QPESpec
 from quiche.bindings.quest_bindings import QuESTEnv
@@ -186,7 +184,6 @@ print(f"HF overlap with the ground state: {h2_overlaps[0]:.4f}")
 # accuracy ($1.6\times10^{-3}$ Ha).
 # - **Simulated qubits** and **state-vector memory**: QuEST stores $2^n$
 # double-precision complex amplitudes, i.e. $16 \times 2^n$ bytes.
-# - **Wall-clock time**: The time taken by the simulation.
 
 
 # %%
@@ -209,9 +206,7 @@ def run_qpe(
     routine = spec.to_quest()
 
     num_qubits = routine.num_qubits
-    start = time.perf_counter()
     phase = routine.run()
-    runtime = time.perf_counter() - start
 
     if simulation == Simulation.Qubitised:
         energy = cos(2 * pi * phase) * ham.paulis.lam
@@ -230,7 +225,6 @@ def run_qpe(
         "phase_bits": phase_bits,
         "qubits": num_qubits,
         "memory_mb": 16 * 2**num_qubits / 2**20,
-        "runtime_s": runtime,
         "energy": energy,
     }
 
@@ -300,7 +294,6 @@ fig, axes = plot_methods(
     xlabel="Phase bits $m$",
     metrics=[
         ("error", "Energy error (Ha)", True),
-        ("runtime_s", "Simulation time (s)", True),
         ("qubits", "Simulated qubits", False),
     ],
 )
@@ -314,108 +307,35 @@ plt.show()
 #
 # - **Textbook QPE is limited by its phase grid.** Reading out a single $m$-bit outcome
 # rounds the phase to a multiple of $2^{-m}$. For Trotterisation and QDRIFT, this is an
-# energy grid with spacing $2\lambda/2^m$: about $0.062$ Ha at $m = 6$ and $0.0078$ Ha
-# at $m = 9$. Both methods often round to the same grid point and give the same energy,
-# so their lines overlap. Neither reaches chemical accuracy by $m = 9$.
+# energy grid with spacing $2\lambda/2^m$: about $0.062$ Ha at $m = 6$ and $0.016$ Ha
+# at $m = 8$. Both methods often round to the same grid point and give the same energy,
+# so their lines overlap. Neither reaches chemical accuracy by $m = 8$.
 # - **Qubitisation** has no simulation error, but its energy $E = \lambda\cos(2\pi\phi)$
 # makes the energy grid about $\pi\sin(2\pi\phi) \approx 2.6$ times coarser for
 # $\mathrm{H}_2$. That's why its error drops in steps.
 # - **Kitaev QPE** is far more accurate here. The QuEST backend computes $\langle
 # X\rangle$ and $\langle Y\rangle$ exactly from the state vector, so the phase estimate
-# isn't rounded to a grid. The Kitaev + Trotter error of $2\times10^{-5}$ to
+# isn't rounded to a grid. The Kitaev + Trotter error of $6\times10^{-5}$ to
 # $8\times10^{-5}$ Ha is the actual Trotter error, well below $\epsilon_{\mathrm{sim}}$.
 # Kitaev + QDRIFT is less accurate, because each power of $U$ uses a fresh random sample
 # of terms. On real hardware, these expectation values would be estimated from a finite
 # number of measurement shots, so the Kitaev results are optimistic.
-# - **Every extra phase bit doubles the simulation time** for all methods, since QPE
-# applies $U^{2^k}$ for $k$ up to $m - 1$. Textbook QPE also adds one qubit per bit;
-# Kitaev QPE always uses 5 qubits.
-# - **Textbook qubitisation is about $30$ to $40\times$ faster** than textbook
-# Trotterisation and QDRIFT, even though it simulates 4 more qubits (a $16\times$ larger
-# state vector). Each walk step applies the 14 Pauli terms once, plus PREPARE. In
-# contrast, each $U$ costs 56 Trotter steps of 28 rotations each, or 1974 QDRIFT
-# rotations.
-# - **Kitaev QPE is about $40\times$ (QDRIFT) to over $100\times$ (Trotterisation)
-# cheaper to simulate** than textbook QPE with the same simulation method, because its
-# state vector is $2^5$ amplitudes instead of $2^{10}$ to $2^{13}$.
+# - **Qubits set the cost of a state vector simulation**, since each one doubles the
+# state vector. Textbook QPE adds one ancilla per phase bit ($2^{10}$ to $2^{12}$
+# amplitudes here), qubitisation adds 4 index qubits, and Kitaev QPE always uses 5
+# qubits ($2^5$ amplitudes).
 
 # %% [markdown]
-# ## 5.5. Cost vs. system size
-#
-# Next, we fix the number of phase bits at $m = 6$ and increase the system size with the
-# random Hamiltonians from `random_hamiltonian.py` (`n_orb` from 1 to 3, with 2
-# electrons). These Hamiltonians are not real molecules, and the HF state can have a
-# small overlap with the ground state. QPE then returns a different eigenstate, so here
-# we only compare the simulation cost.
-
-# %%
-errors = Errors(
-    estimation=1 / 2,
-    simulation=1e-2,
-    rotations=1e-3,
-    state_prep=1e-3,
-    overlap=0.9,
-)
-
-rng = np.random.default_rng(SEED)
-rows = []
-for n_orb in [1, 2, 3]:
-    sq_ham = generate_random_sq_hamiltonian(n_orb=n_orb, n_elec=2, rng=rng)
-    ham = sq_ham.to_qubit_hamiltonian(mapping=MAPPING)
-    hf = HartreeFockState.closed_shell(num_electrons=2, num_spin_orbitals=2 * n_orb)
-    for algorithm, simulation in METHODS:
-        row = run_qpe(ham, hf, algorithm, simulation, errors)
-        rows.append({"n_orb": n_orb, "num_terms": ham.paulis.num_words, **row})
-
-df_size = pd.DataFrame(rows)
-df_size.set_index(["n_orb", "qpe", "simulation"])
-
-# %%
-fig, axes = plot_methods(
-    df_size,
-    x="n_orb",
-    xlabel="Number of spatial orbitals",
-    metrics=[
-        ("runtime_s", "Simulation time (s)", True),
-        ("qubits", "Simulated qubits", False),
-    ],
-)
-fig.suptitle("Simulation cost vs. system size ($m = 6$)", y=1.03)
-plt.show()
-
-# %% [markdown]
-# The trends follow the cost of each method:
-#
-# - **Textbook Trotterisation** grows fastest, from about 1 s to 100 s. Each Trotter
-# step applies every Pauli term, so the cost scales with both the number of terms $L$
-# and the size of the state vector.
-# - **QDRIFT** applies the same number of rotations whatever $L$ is, so its time grows
-# only with the state vector. It is slower than Trotterisation for `n_orb = 1`, but
-# faster from `n_orb = 2`, a crossover similar to the one in the resource estimates.
-# - **Qubitisation** remains the fastest textbook method, but its qubit count grows
-# fastest. Each extra orbital adds 2 data qubits and 2 to 3 index qubits ($\lceil\log_2
-# L\rceil$), so the memory grows by $16$ to $32\times$ per orbital. It needs 19 qubits
-# (8 MiB) at `n_orb = 3`, and would need about 29 qubits (8 GiB) at `n_orb = 6`.
-# - **Kitaev QPE** uses the fewest qubits at every size, because it only needs one
-# ancilla. It is also the fastest from `n_orb = 2`, but at `n_orb = 1`, Kitaev + QDRIFT
-# is slower than textbook qubitisation.
-# - Textbook Trotterisation and QDRIFT, and Kitaev Trotterisation and QDRIFT, use the
-# same number of qubits, so their lines overlap in the right panel.
-
-# %% [markdown]
-# ## 5.6. Takeaways
+# ## 5.5. Takeaways
 #
 # - **On a classical simulator, qubits are the scarce resource.** Every extra qubit
-# doubles the memory and the time per gate. In contrast, the fault-tolerant estimates in
-# the previous tutorial were dominated by T gates.
-# - **Kitaev QPE** needs the least memory, is usually the fastest and, in this backend,
-# is the most accurate way to check a Hamiltonian or a simulation method. Keep in mind
-# that its accuracy is optimistic, because the expectation values are computed exactly.
-# - **Qubitisation** needs the fewest gate applications, so it is the fastest textbook
-# method, consistent with the resource estimates. Its extra ancilla qubits limit the
-# system sizes we can simulate, however.
-# - **QDRIFT vs. Trotterisation** follows the same pattern as in the resource estimates:
-# QDRIFT wins once the Hamiltonian has many terms.
+# doubles the state vector, and with it the memory. In contrast, the fault-tolerant
+# estimates in the previous tutorial were dominated by T gates.
+# - **Kitaev QPE** needs the fewest qubits and, in this backend, is the most accurate
+# way to check a Hamiltonian or a simulation method. Keep in mind that its accuracy is
+# optimistic, because the expectation values are computed exactly.
+# - **Qubitisation** needs the fewest gates, consistent with the resource estimates, but
+# its index qubits limit the system sizes we can simulate.
 # - **With textbook QPE, phase precision dominates the accuracy at these sizes.**
 # Reaching chemical accuracy for $\mathrm{H}_2$ needs $m \geq 10$, and each extra bit
-# doubles the simulation time.
+# adds a qubit.
