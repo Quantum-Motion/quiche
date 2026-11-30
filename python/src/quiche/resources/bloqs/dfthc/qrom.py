@@ -79,8 +79,8 @@ class QROMAdjoint(Bloq):
     Supports non-rectangular as well as non-power-of-2 data shapes.
 
     For ``InnerQROAM``, the phase fixup also applies the sign :math:`(-1)^{s_i}` of
-    the SF coefficients, from ``qrom.qrom.sign_data``, after the alias swap is undone.
-    This only changes which phases are flipped, so the cost is the same.
+    the each SF coefficient, from ``qrom.qrom.sign_data``, after the alias swap
+    is undone. This only changes which phases are flipped, so the cost is the same.
 
     Parameters
     ----------
@@ -413,7 +413,7 @@ class InnerQROM(UnaryIterationGate):
             return set()
 
         # Same data as `nth_operation`, so counts match the decomposition.
-        # Counter to prevent merging of identical bloqs.
+        # Counter is used to prevent merging of identical bloqs.
         counts = Counter[Bloq]()
         counts[
             XorK(QAny(self.num_bits_rank), outer_index // self.num_copies).controlled()
@@ -679,7 +679,7 @@ class InnerQROAM(Bloq):
     keep : QAny, RIGHT
         Keep thresholds for coherent alias sampling.
     sign : QBit, RIGHT
-        1 if the alias term and the sampled entry have opposite signs, :math:`d_i` of
+        1 if entry :math:`i` and its alias have opposite signs, :math:`d_i` of
         ``encode_inner_data``.
 
     G_0 : QBit, RIGHT
