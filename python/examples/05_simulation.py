@@ -278,7 +278,7 @@ def plot_methods(
 
 # %%
 rows = []
-for eps_est in [1 / 2, 1 / 4, 1 / 8, 1 / 16]:
+for eps_est in [1 / 2, 1 / 4, 1 / 8]:
     errors = Errors(
         estimation=eps_est,
         simulation=1e-2,
