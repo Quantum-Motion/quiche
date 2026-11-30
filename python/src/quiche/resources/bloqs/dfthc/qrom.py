@@ -428,6 +428,15 @@ class InnerQROM(UnaryIterationGate):
             counts[XorK(QAny(self.alias_word_size), data).controlled()] += 1
         return set(counts.items())
 
+    def my_static_costs(self, cost_key: CostKey) -> int:
+        """Return qubit counts."""
+        # Qualtran decomposes each data word to count qubits, but the data only sets
+        # which bits are flipped, not the qubit width. Counting the QROM without data
+        # skips these decompositions, so it is much faster and gives the same result.
+        if isinstance(cost_key, QubitCount) and self.inner_data is not None:
+            return get_cost_value(attrs.evolve(self, inner_data=None), cost_key)
+        return NotImplemented
+
 
 @attrs.frozen
 class InnerQROMTail(UnaryIterationGate):
