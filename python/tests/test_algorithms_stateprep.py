@@ -31,7 +31,7 @@ class TestIdentityStateprep:
             (2.5, "should be a valid integer"),
         ],
     )
-    def test_invalid(self, num_qubits: float, error_msg: str):
+    def test_invalid_num_qubits(self, num_qubits: float, error_msg: str):
         with pytest.raises(ValueError, match=error_msg):
             IdentityStateprep(num_qubits)  # ty: ignore[invalid-argument-type]
 
@@ -96,6 +96,6 @@ class TestBitstringStateprep:
             )
 
     @pytest.mark.parametrize("occupation", [(1, 2, 1, 1), (1, -1, 0), (1, "a", 0)])
-    def test_invalid(self, occupation: tuple):
+    def test_invalid_occupation(self, occupation: tuple):
         with pytest.raises(ValueError, match="should be 0 or 1"):
             BitstringStateprep.occupation(occupation, Mapping.Parity)
