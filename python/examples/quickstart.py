@@ -194,4 +194,4 @@ print(f"Energy: {energy:.5f} Ha")
 # ## Next steps
 #
 # The [tutorials](../tutorials) go through each step in more depth, starting with
-# [loading datasets](01_load_dataset).
+# [loading Hamiltonians](01_loading_hamiltonians).

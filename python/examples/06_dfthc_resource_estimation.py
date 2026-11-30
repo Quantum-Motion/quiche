@@ -16,7 +16,7 @@
 # ruff: noqa: E501  # markdown table rows can't be wrapped
 
 # %% [markdown]
-# # 6. DFTHC resource estimation for FeMoco
+# # 6. DFTHC resource estimation
 #
 # In tutorial 4, we built a qubitisation walk operator from the Pauli decomposition of a
 # Hamiltonian. That approach doesn't scale to industrially relevant molecules: the

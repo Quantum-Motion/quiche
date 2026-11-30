@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # %% [markdown]
-# # 5. QuEST backend simulation
+# # 5. State-vector simulation
 #
 # In the previous tutorial, we estimated the fault-tolerant resources of quantum phase
 # estimation (QPE) with the Qualtran backend. In this tutorial, we dispatch the same
@@ -53,10 +53,10 @@
 # ## 5.2. Setup
 #
 # We use the minimal-basis hydrogen molecule ($\mathrm{H}_2$, 2 spatial orbitals, 4
-# qubits) from [01_load_dataset.py](01_load_dataset), generated using ORCA with
-# the STO-3G basis set, as our test system, with the Jordan-Wigner mapping and the
-# Hartree-Fock (HF) initial state. We compare all five (QPE, simulation) combinations
-# supported by the QuEST backend.
+# qubits) from [01_loading_hamiltonians.py](01_loading_hamiltonians), generated using
+# ORCA with the STO-3G basis set, as our test system, with the Jordan-Wigner mapping and
+# the Hartree-Fock (HF) initial state. We compare all five (QPE, simulation)
+# combinations supported by the QuEST backend.
 #
 # A state-vector simulation stores $2^n$ complex amplitudes for $n$ qubits, so the cost
 # grows quickly with the number of qubits and gates. We therefore keep the number of
@@ -320,7 +320,7 @@ plt.show()
 # Kitaev + QDRIFT is less accurate, because each power of $U$ uses a fresh random sample
 # of terms. On real hardware, these expectation values would be estimated from a finite
 # number of measurement shots, so the Kitaev results are optimistic.
-# - **Qubits set the cost of a state vector simulation**, since each one doubles the
+# - **Qubits set the cost of a state-vector simulation**, since each one doubles the
 # state vector. Textbook QPE adds one ancilla per phase bit ($2^{10}$ to $2^{12}$
 # amplitudes here), qubitisation adds 4 index qubits, and Kitaev QPE always uses 5
 # qubits ($2^5$ amplitudes).
