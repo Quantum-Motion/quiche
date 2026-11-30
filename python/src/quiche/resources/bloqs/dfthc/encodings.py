@@ -299,7 +299,7 @@ def tail_qrom_angles(
 
 def inner_qrom_coefficients(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
     r"""
-    Compute the signed SF coefficients that ``InnerQROM`` alias samples over.
+    Compute the signed SF coefficients that ``InnerQROM`` loads.
 
     Each squared factor of the sum-of-squares representation (eq. (23) of
     [Low2025]_) is a linear combination of :math:`Z` operators on the rotated
@@ -331,9 +331,9 @@ def inner_qrom_coefficients(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.f
        coefficients :math:`c_{x_o, b}` with :math:`x_o \in [0, RC)` and
        :math:`b \in [0, B]`.
 
-       The spin sum and the factor :math:`1/2` are handled by the spin qubit, not the
-       alias sampling. Here :math:`w_b^{(rc)}` are the `weight_vectors` and
-       :math:`\alpha_{rc}` the `identity_weights`.
+    The spin sum and the factor :math:`1/2` are handled by the spin qubit, not the
+    alias sampling. Here :math:`w_b^{(rc)}` are the `weight_vectors` and
+    :math:`\alpha_{rc}` the `identity_weights`.
 
     Parameters
     ----------
@@ -523,9 +523,9 @@ def encode_inner_data(
     Each row of ``coefficients`` holds the :math:`L = B + 1` coefficients
     :math:`c_i` of one SF term. They are alias sampled over their magnitudes
     :math:`|c_i|` ([Low2025]_, appendix B, step 4), with a keep register of
-    :math:`b_k` = ``num_bits_keep`` bits.
+    :math:`b_{k2}` = ``num_bits_keep`` bits.
 
-    1. Spread :math:`M = L 2^{b_k}` bins over the entries. With the cumulative
+    1. Spread :math:`M = L 2^{b_k2}` bins over the entries. With the cumulative
        fractions :math:`P_i = \sum_{j < i} |c_j| / \sum_j |c_j|` and an offset
        :math:`u` shared by the whole row, entry :math:`i` gets
 
@@ -545,7 +545,8 @@ def encode_inner_data(
        entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
-       :math:`s_i = [c_i < 0]`. It records whether entry :math:`i` and its alias
+       :math:`s_i = [c_i < 0]` (:math:`s_i = 1` if :math:`c_i < 0`,
+       :math:`s_i = 0` otherwise). It records whether entry :math:`i` and its alias
        have opposite signs. The sign of the sampled coefficient is then
 
        .. math::
