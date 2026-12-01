@@ -314,14 +314,14 @@ plt.show()
 # makes the energy grid about $\pi\sin(2\pi\phi) \approx 2.6$ times coarser for
 # $\mathrm{H}_2$. That's why its error drops in steps.
 # - **Kitaev QPE** is far more accurate here. The QuEST backend computes $\langle
-# X\rangle$ and $\langle Y\rangle$ exactly from the state vector, so the phase estimate
+# X\rangle$ and $\langle Y\rangle$ exactly from the state-vector, so the phase estimate
 # isn't rounded to a grid. The Kitaev + Trotter error of $6\times10^{-5}$ to
 # $8\times10^{-5}$ Ha is the actual Trotter error, well below $\epsilon_{\mathrm{sim}}$.
 # Kitaev + QDRIFT is less accurate, because each power of $U$ uses a fresh random sample
 # of terms. On real hardware, these expectation values would be estimated from a finite
 # number of measurement shots, so the Kitaev results are optimistic.
 # - **Qubits set the cost of a state-vector simulation**, since each one doubles the
-# state vector. Textbook QPE adds one ancilla per phase bit ($2^{10}$ to $2^{12}$
+# state-vector. Textbook QPE adds one ancilla per phase bit ($2^{10}$ to $2^{12}$
 # amplitudes here), qubitisation adds 4 index qubits, and Kitaev QPE always uses 5
 # qubits ($2^5$ amplitudes).
 
@@ -329,7 +329,7 @@ plt.show()
 # ## 5.5. Takeaways
 #
 # - **On a classical simulator, qubits are the scarce resource.** Every extra qubit
-# doubles the state vector, and with it the memory. In contrast, the fault-tolerant
+# doubles the state-vector, and with it the memory. In contrast, the fault-tolerant
 # estimates in the previous tutorial were dominated by T gates.
 # - **Kitaev QPE** needs the fewest qubits and, in this backend, is the most accurate
 # way to check a Hamiltonian or a simulation method. Keep in mind that its accuracy is
