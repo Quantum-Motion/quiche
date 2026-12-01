@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # %% [markdown]
-# # 1. Loading the molecular data files into the Hamiltonian
+# # 1. Loading Hamiltonians
 #
 # The data to construct the Hamiltonian for the chemical system of interest are stored
 # in two file formats:
@@ -118,4 +118,4 @@ print("1-norm of the qubit Hamiltonian:", paulis.lam)
 #
 # Later, we show that a `PauliSum` object can be used to define
 # `quiche.core.ElectronicHamiltonian` object with the relevant [fermion-to-qubit
-# mappings](./03_fermion_to_qubit).
+# mappings](./03_fermion_to_qubit_mappings).
