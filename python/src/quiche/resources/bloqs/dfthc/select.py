@@ -27,7 +27,7 @@ from qualtran import (
     SoquetT,
 )
 from qualtran.bloqs.basic_gates import CNOT, CZ, CSwap, Hadamard, Toffoli, XGate, ZGate
-from qualtran.bloqs.bookkeeping import Partition
+from qualtran.bloqs.bookkeeping import Join, Partition, Split
 from qualtran.bloqs.chemistry.quad_fermion.givens_bloq import (
     RealGivensRotationByPhaseGradient,
 )
@@ -116,7 +116,13 @@ class GivensLadder(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for GivensLadder."""
-        return {self.givens_rot: self.num_rotations}
+        return {
+            self.givens_rot: self.num_rotations,
+            self.partition: 1,
+            self.partition.adjoint(): 1,
+            Split(QAny(self.num_orbitals)): 1,
+            Join(QAny(self.num_orbitals)): 1,
+        }
 
     def build_composite_bloq(
         self,
@@ -410,7 +416,13 @@ class RotatedMajorana(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for RotatedMajorana."""
-        return {self.ladder: 1, self.cmajorana: 1, self.ladder.adjoint(): 1}
+        return {
+            self.ladder: 1,
+            self.cmajorana: 1,
+            self.ladder.adjoint(): 1,
+            Split(QAny(self.num_orbitals)): 1,
+            Join(QAny(self.num_orbitals)): 1,
+        }
 
     def build_composite_bloq(
         self,
