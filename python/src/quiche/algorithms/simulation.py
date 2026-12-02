@@ -15,16 +15,22 @@
 """Hamiltonian simulation algorithms."""
 
 from abc import ABC, abstractmethod
-from math import ceil, cos, log2, pi
-from typing import ClassVar, Literal, override
+from collections.abc import Sequence
+from math import ceil, cos, exp, log2, pi
+from typing import ClassVar, Literal, Self, override
 
-from pydantic import PositiveFloat, PositiveInt, field_validator
+from pydantic import PositiveFloat, PositiveInt, field_validator, validate_call
 from pydantic.dataclasses import dataclass
 
 from quiche.algorithms.block_encoding_prep import BlockEncodingPrep
 from quiche.core.paulis import PauliSum
 
 type SimulationAlgorithm = Trotter | QDRIFT | Qubitisation
+
+
+def max_unaliased_time(hamiltonian: PauliSum) -> float:
+    """Get the largest evolution time for which no eigenphase wraps around."""
+    return pi / hamiltonian.lam
 
 
 class _SimulationBase(ABC):
@@ -38,18 +44,25 @@ class _SimulationBase(ABC):
 
         Two for sign and magnitude, one for magnitude only.
         """
-        ...
 
     @property
     @abstractmethod
     def num_ancillas(self) -> int:
         """Number of ancillas used by the Hamiltonian simulation."""
-        ...
 
     @abstractmethod
     def phase_to_energy(self, phase: float) -> float:
         """Convert a phase from this propagator into an energy."""
-        ...
+
+    @property
+    @abstractmethod
+    def energy_phase_derivative(self) -> float:
+        r"""
+        Maximum magnitude of the derivative of energy w.r.t. phase.
+
+        Corresponds to :math:`\max_\phi |dE/d\phi|` for this propagator's phase to
+        energy map.
+        """
 
 
 @dataclass(frozen=True)
@@ -96,10 +109,58 @@ class Trotter(_SimulationBase):
         """Number of ancillas used by the Hamiltonian simulation."""
         return 0
 
+    @classmethod
+    @validate_call
+    def from_error(
+        cls,
+        hamiltonian: PauliSum,
+        time: PositiveFloat,
+        order: PositiveInt,
+        hamiltonian_error: PositiveFloat,
+    ) -> Self:
+        r"""
+        Construct a Trotter instance for a Hamiltonian given a target error.
+
+        Note, this is only a big-O estimate from the Hamiltonian one-norm, rather than a
+        strict inequality. It is expected to be very loose for generic chemical systems.
+
+        Parameters
+        ----------
+        hamiltonian : PauliSum
+            Hamiltonian to simulate.
+        time : float
+            Total evolution time. Must be positive.
+        order : int
+            Order of the Trotter product formula. Must be 1 or a positive even integer.
+        hamiltonian_error : float
+            Operator norm error between the exact Hamiltonian and the approximate
+            Hamiltonian, :math:`\| H - \tilde H \|`. Must be positive.
+
+        Returns
+        -------
+        Trotter
+            The Trotter instance, sized to achieve the given error target.
+
+        References
+        ----------
+        .. [Childs2021] A. M. Childs, Y. Su, M. C. Tran, N. Wiebe, and S. Zhu, 'Theory
+           of Trotter Error with Commutator Scaling', Phys. Rev. X, vol. 11, no. 1, p.
+           011020, Feb. 2021, doi: 10.1103/PhysRevX.11.011020.
+        """
+        alpha = hamiltonian.without_identity().lam ** (order + 1)
+        num_steps = ceil(time * (alpha / hamiltonian_error) ** (1 / order))
+        return cls(hamiltonian=hamiltonian, time=time, order=order, num_steps=num_steps)
+
     @override
     def phase_to_energy(self, phase: float) -> float:
         """Convert a phase from this propagator into an energy."""
         return phase * (2 * pi / self.time)
+
+    @property
+    @override
+    def energy_phase_derivative(self) -> float:
+        """Maximum magnitude of the derivative of energy w.r.t. phase."""
+        return 2 * pi / self.time
 
 
 @dataclass(frozen=True)
@@ -137,10 +198,43 @@ class QDRIFT(_SimulationBase):
         """Number of ancillas used by the Hamiltonian simulation."""
         return 0
 
+    @validate_call
+    def failure_prob(self, powers: Sequence[PositiveInt]) -> float:
+        """
+        Get the failure probability bound from the application of a QDRIFT channel.
+
+        Parameters
+        ----------
+        powers : Sequence[int]
+            Powers of the propagator to be applied in the QPE calculation. Each must be
+            positive.
+
+        Returns
+        -------
+        float
+            Upper bound on the overall failure probability from QDRIFT.
+
+        References
+        ----------
+        .. [Campbell2019] E. Campbell, 'A random compiler for fast Hamiltonian
+           simulation', Phys. Rev. Lett., vol. 123, no. 7, p. 070503, Aug. 2019, doi:
+           10.1103/PhysRevLett.123.070503.
+        """
+        lam = self.hamiltonian.without_identity().lam
+        base_error = 2 * (lam * self.time) ** 2 / self.num_samples
+        base_error *= exp(2 * lam * self.time / self.num_samples)
+        return base_error * sum(powers)
+
     @override
     def phase_to_energy(self, phase: float) -> float:
         """Convert a phase from this propagator into an energy."""
         return phase * (2 * pi / self.time)
+
+    @property
+    @override
+    def energy_phase_derivative(self) -> float:
+        """Maximum magnitude of the derivative of energy w.r.t. phase."""
+        return 2 * pi / self.time
 
 
 @dataclass(frozen=True)
@@ -182,7 +276,47 @@ class Qubitisation(_SimulationBase):
         """Number of ancillas used by the block encoding."""
         return self.num_index_ancillas + self.num_prep_ancillas
 
+    @classmethod
+    @validate_call
+    def from_error(
+        cls,
+        hamiltonian: PauliSum,
+        prep: type[BlockEncodingPrep],
+        hamiltonian_error: PositiveFloat,
+    ) -> Self:
+        r"""
+        Construct a Qubitisation instance for a Hamiltonian given a target error.
+
+        Equivalent to the default Qubitisation constructor with a BlockEncodingPrep
+        instance constructed with ``from_error``.
+
+        Parameters
+        ----------
+        hamiltonian : PauliSum
+            Hamiltonian to simulate.
+        prep : type[BlockEncodingPrep]
+            Block encoding PREP algorithm to use.
+        hamiltonian_error : float
+            Operator norm error between the exact Hamiltonian and the approximate
+            Hamiltonian, :math:`\| H - \tilde H \|`. Must be positive.
+
+        Returns
+        -------
+        Qubitisation
+            The Qubitisation instance, sized to achieve the given error target.
+        """
+        return cls(
+            hamiltonian=hamiltonian,
+            prep=prep.from_error(hamiltonian, hamiltonian_error),
+        )
+
     @override
     def phase_to_energy(self, phase: float) -> float:
         """Convert a phase from this propagator into an energy."""
         return cos(phase * 2 * pi) * self.hamiltonian.lam
+
+    @property
+    @override
+    def energy_phase_derivative(self) -> float:
+        """Maximum magnitude of the derivative of energy w.r.t. phase."""
+        return 2 * pi * self.hamiltonian.lam
