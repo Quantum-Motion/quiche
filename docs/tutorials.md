@@ -8,10 +8,10 @@
 ```{toctree}
 :maxdepth: 1
 
-tutorials/01_load_dataset
+tutorials/01_loading_hamiltonians
 tutorials/02_pauli_operators
-tutorials/03_fermion_to_qubit
+tutorials/03_fermion_to_qubit_mappings
 tutorials/04_resource_estimation
-tutorials/05_simulation
-tutorials/06_resource_estimation_using_dfthc
+tutorials/05_statevector_simulation
+tutorials/06_dfthc_resource_estimation
 ```

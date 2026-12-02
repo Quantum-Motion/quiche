@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # %% [markdown]
-# # 4. Resource estimation pipeline
+# # 4. Resource estimation
 #
 # In this tutorial, we demonstrate the full resource estimation pipeline using QUICHE.
 # Furthermore, we perform a case study of when a certain simulation method is more

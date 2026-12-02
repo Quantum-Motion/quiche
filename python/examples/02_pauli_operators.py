@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # %% [markdown]
-# # 2. Introduction to the Paulis module
+# # 2. Pauli operators
 #
 # The Paulis module (`quiche.core.paulis`) contains the core engine to process the Pauli
 # strings and their sums, necessary to construct the qubit Hamiltonians.
