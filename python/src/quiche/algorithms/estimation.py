@@ -15,12 +15,75 @@
 """Quantum phase estimation algorithms."""
 
 from abc import ABC, abstractmethod
-from typing import Literal
+from math import ceil, log, log2, pi, sin, sqrt
+from typing import Annotated, Literal, Self, override
 
-from pydantic import PositiveInt
+from pydantic import Field, PositiveFloat, PositiveInt, validate_call
 from pydantic.dataclasses import dataclass
 
+from quiche.algorithms.simulation import SimulationAlgorithm
+
+type Probability = Annotated[float, Field(gt=0, lt=1)]
+
 type EstimationAlgorithm = TextbookQPE | IterativeQPE | KitaevQPE | NaiveQPE
+
+
+@validate_call
+def _num_bits(phase_error: PositiveFloat, failure_prob: Probability) -> int:
+    """
+    Get the number of bits required to resolve an arbitrary phase.
+
+    Includes bits needed for an exactly representable phase and extra bits that
+    bound the probability of an incorrectly rounded result, following
+    [NielsenChuang2010]_.
+
+    Parameters
+    ----------
+    phase_error : float
+        Precision to which the phase should be resolved. Must be positive.
+    failure_prob : float
+        Maximum allowable probability that the phase is resolved incorrectly. Must lie
+        in :math:`(0, 1)`.
+
+    Returns
+    -------
+    int
+        Number of bits required to resolve the phase.
+
+    References
+    ----------
+    .. [NielsenChuang2010] M. A. Nielsen and I. L. Chuang, Quantum computation and
+       quantum information, 10th anniversary edition. Cambridge: Cambridge university
+       press, 2010.
+    """
+    num_exact = max(0, ceil(log2(1 / phase_error)))
+    num_extra = ceil(log2(2 + 1 / (2 * failure_prob)))
+    return num_exact + num_extra
+
+
+@validate_call
+def _hoeffding_bound(half_width: PositiveFloat, failure_prob: Probability) -> int:
+    """
+    Get the number of samples needed to estimate an expectation value.
+
+    Applies Hoeffding's inequality to measurement outcomes in ``[-1, 1]`` (range
+    sets the constant factor in the bound).
+
+    Parameters
+    ----------
+    half_width : float
+        Half-width of the confidence interval: the estimate lies within
+        ``result±half_width`` of the true value. Must be positive.
+    failure_prob : float
+        Maximum allowable probability that the estimate falls outside ``±half_width``.
+        Must lie in :math:`(0, 1)`.
+
+    Returns
+    -------
+    int
+        Number of samples required.
+    """
+    return max(1, ceil((2 / half_width**2) * log(2 / failure_prob)))
 
 
 class _EstimationBase(ABC):
@@ -30,13 +93,44 @@ class _EstimationBase(ABC):
     @abstractmethod
     def num_ancillas(self) -> int:
         """Number of ancillas used by the phase estimation."""
-        ...
 
     @property
     @abstractmethod
     def powers(self) -> tuple[int, ...]:
         """Powers of the Hamiltonian simulation needed for phase estimation."""
-        ...
+
+    @classmethod  # ruff: ignore[empty-method-without-abstract-decorator]
+    def check_simulation(cls, simulation: SimulationAlgorithm) -> None:
+        """Raise if this estimation cannot be used with the given simulation."""
+
+    @classmethod
+    @abstractmethod
+    def from_error(
+        cls,
+        simulation: SimulationAlgorithm,
+        hamiltonian_error: PositiveFloat,
+        failure_prob: Probability,
+    ) -> Self:
+        r"""
+        Construct a phase estimation algorithm instance matching a target accuracy.
+
+        Parameters
+        ----------
+        simulation : SimulationAlgorithm
+            Hamiltonian simulation algorithm used with this estimation.
+        hamiltonian_error : float
+            Operator norm error between the simulated Hamiltonian and the Hamiltonian
+            whose eigenvalue is estimated, :math:`\| \tilde H - H' \|`. Must be
+            positive.
+        failure_prob : float
+            Maximum allowable probability that the Hamiltonian error bound is not
+            achieved due to phase estimation errors. Must lie in :math:`(0, 1)`.
+
+        Returns
+        -------
+        Self
+            Instance sized to meet the target accuracy.
+        """
 
 
 @dataclass(frozen=True)
@@ -54,14 +148,48 @@ class TextbookQPE(_EstimationBase):
     num_bits: PositiveInt
 
     @property
+    @override
     def num_ancillas(self) -> int:
         """Number of ancillas used by the phase estimation."""
         return self.num_bits
 
     @property
+    @override
     def powers(self) -> tuple[int, ...]:
         """Powers of the Hamiltonian simulation needed for phase estimation."""
         return tuple(2**j for j in range(self.num_bits))
+
+    @classmethod
+    @override
+    @validate_call
+    def from_error(
+        cls,
+        simulation: SimulationAlgorithm,
+        hamiltonian_error: PositiveFloat,
+        failure_prob: Probability,
+    ) -> Self:
+        r"""
+        Construct a TextbookQPE instance matching a target accuracy.
+
+        Parameters
+        ----------
+        simulation : SimulationAlgorithm
+            Hamiltonian simulation algorithm used with this estimation.
+        hamiltonian_error : float
+            Operator norm error between the simulated Hamiltonian and the Hamiltonian
+            whose eigenvalue is estimated, :math:`\| \tilde H - H' \|`. Must be
+            positive.
+        failure_prob : float
+            Maximum allowable probability that the Hamiltonian error bound is not
+            achieved due to phase estimation errors. Must lie in :math:`(0, 1)`.
+
+        Returns
+        -------
+        TextbookQPE
+            TextbookQPE instance sized to meet the target accuracy.
+        """
+        phase_error = hamiltonian_error / simulation.energy_phase_derivative
+        return cls(num_bits=_num_bits(phase_error, failure_prob))
 
 
 @dataclass(frozen=True)
@@ -80,14 +208,48 @@ class IterativeQPE(_EstimationBase):
     num_rounds: PositiveInt
 
     @property
+    @override
     def num_ancillas(self) -> int:
         """Number of ancillas used by the phase estimation."""
         return 1
 
     @property
+    @override
     def powers(self) -> tuple[int, ...]:
         """Powers of the Hamiltonian simulation needed for phase estimation."""
         return tuple(2**j for j in range(self.num_rounds))
+
+    @classmethod
+    @override
+    @validate_call
+    def from_error(
+        cls,
+        simulation: SimulationAlgorithm,
+        hamiltonian_error: PositiveFloat,
+        failure_prob: Probability,
+    ) -> Self:
+        r"""
+        Construct an IterativeQPE instance matching a target accuracy.
+
+        Parameters
+        ----------
+        simulation : SimulationAlgorithm
+            Hamiltonian simulation algorithm used with this estimation.
+        hamiltonian_error : float
+            Operator norm error between the simulated Hamiltonian and the Hamiltonian
+            whose eigenvalue is estimated, :math:`\| \tilde H - H' \|`. Must be
+            positive.
+        failure_prob : float
+            Maximum allowable probability that the Hamiltonian error bound is not
+            achieved due to phase estimation errors. Must lie in :math:`(0, 1)`.
+
+        Returns
+        -------
+        IterativeQPE
+            IterativeQPE instance sized to meet the target accuracy.
+        """
+        phase_error = hamiltonian_error / simulation.energy_phase_derivative
+        return cls(num_rounds=_num_bits(phase_error, failure_prob))
 
 
 @dataclass(frozen=True)
@@ -102,8 +264,6 @@ class KitaevQPE(_EstimationBase):
         propagator power. Must be positive.
     num_shots : int
         Number of individual samples needed per measurement basis. Must be positive.
-    num_bases : {1, 2}
-        Number of bases that must be measured to determine the expectation value.
 
     References
     ----------
@@ -117,17 +277,68 @@ class KitaevQPE(_EstimationBase):
 
     num_rounds: PositiveInt
     num_shots: PositiveInt
-    num_bases: Literal[1, 2]
 
     @property
+    @override
     def num_ancillas(self) -> int:
         """Number of ancillas used by the phase estimation."""
         return 1
 
     @property
+    @override
     def powers(self) -> tuple[int, ...]:
         """Powers of the Hamiltonian simulation needed for phase estimation."""
         return tuple(2**j for j in range(self.num_rounds))
+
+    @classmethod
+    @override
+    def check_simulation(cls, simulation: SimulationAlgorithm) -> None:
+        """Kitaev reconstruction needs a signed phase from every round."""
+        if simulation.num_measurement_bases == 1:
+            error_msg = "KitaevQPE requires a propagator with a signed phase."
+            raise ValueError(error_msg)
+
+    @classmethod
+    @override
+    @validate_call
+    def from_error(
+        cls,
+        simulation: SimulationAlgorithm,
+        hamiltonian_error: PositiveFloat,
+        failure_prob: Probability,
+    ) -> Self:
+        r"""
+        Construct a KitaevQPE instance matching a target accuracy.
+
+        Parameters
+        ----------
+        simulation : SimulationAlgorithm
+            Hamiltonian simulation algorithm used with this estimation.
+        hamiltonian_error : float
+            Operator norm error between the simulated Hamiltonian and the Hamiltonian
+            whose eigenvalue is estimated, :math:`\| \tilde H - H' \|`. Must be
+            positive.
+        failure_prob : float
+            Maximum allowable probability that the Hamiltonian error bound is not
+            achieved due to phase estimation errors. Must lie in :math:`(0, 1)`.
+
+        Returns
+        -------
+        KitaevQPE
+            KitaevQPE instance sized to meet the target accuracy.
+        """
+        cls.check_simulation(simulation)
+
+        phase_error = hamiltonian_error / simulation.energy_phase_derivative
+        num_rounds = max(1, ceil(log2(1 / phase_error)) - 2)
+        num_measurements = 2 * num_rounds  # X and Y per round
+
+        failure_prob_per_measure = failure_prob / num_measurements
+        angle_error = pi / 8  # 1/16 turn per angle
+        half_width = sin(angle_error) / sqrt(2)
+        num_shots = _hoeffding_bound(half_width, failure_prob_per_measure)
+
+        return cls(num_rounds=num_rounds, num_shots=num_shots)
 
 
 @dataclass(frozen=True)
@@ -147,11 +358,52 @@ class NaiveQPE(_EstimationBase):
     num_bases: Literal[1, 2]
 
     @property
+    @override
     def num_ancillas(self) -> int:
         """Number of ancillas used by the phase estimation."""
         return 1
 
     @property
+    @override
     def powers(self) -> tuple[int, ...]:
         """Powers of the Hamiltonian simulation needed for phase estimation."""
         return (1,)
+
+    @classmethod
+    @override
+    @validate_call
+    def from_error(
+        cls,
+        simulation: SimulationAlgorithm,
+        hamiltonian_error: PositiveFloat,
+        failure_prob: Probability,
+    ) -> Self:
+        r"""
+        Construct a NaiveQPE instance matching a target accuracy.
+
+        Parameters
+        ----------
+        simulation : SimulationAlgorithm
+            Hamiltonian simulation algorithm used with this estimation.
+        hamiltonian_error : float
+            Operator norm error between the simulated Hamiltonian and the Hamiltonian
+            whose eigenvalue is estimated, :math:`\| \tilde H - H' \|`. Must be
+            positive.
+        failure_prob : float
+            Maximum allowable probability that the Hamiltonian error bound is not
+            achieved due to phase estimation errors. Must lie in :math:`(0, 1)`.
+
+        Returns
+        -------
+        NaiveQPE
+            NaiveQPE instance sized to meet the target accuracy.
+        """
+        phase_error = hamiltonian_error / simulation.energy_phase_derivative
+        num_bases = simulation.num_measurement_bases
+        failure_prob_per_basis = failure_prob / num_bases
+
+        angle_error = 2 * pi * phase_error
+        half_width = sin(angle_error) / sqrt(2) if num_bases == 2 else angle_error
+        num_shots = _hoeffding_bound(half_width, failure_prob_per_basis)
+
+        return cls(num_shots=num_shots, num_bases=num_bases)

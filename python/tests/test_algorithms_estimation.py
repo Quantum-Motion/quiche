@@ -38,24 +38,19 @@ class TestKitaevQPE:
     """Test KitaevQPE class."""
 
     def test_properties(self):
-        qpe = KitaevQPE(num_rounds=3, num_shots=10, num_bases=2)
+        qpe = KitaevQPE(num_rounds=3, num_shots=10)
         assert qpe.num_ancillas == 1
         assert qpe.powers == (1, 2, 4)
 
     @pytest.mark.parametrize("num_rounds", [0, -1])
     def test_invalid_num_rounds(self, num_rounds: int):
         with pytest.raises(ValueError, match="greater than 0"):
-            KitaevQPE(num_rounds=num_rounds, num_shots=1, num_bases=1)
+            KitaevQPE(num_rounds=num_rounds, num_shots=1)
 
     @pytest.mark.parametrize("num_shots", [0, -1])
     def test_invalid_num_shots(self, num_shots: int):
         with pytest.raises(ValueError, match="greater than 0"):
-            KitaevQPE(num_rounds=1, num_shots=num_shots, num_bases=1)
-
-    @pytest.mark.parametrize("num_bases", [0, 3])
-    def test_invalid_num_bases(self, num_bases: int):
-        with pytest.raises(ValueError, match="should be 1 or 2"):
-            KitaevQPE(num_rounds=1, num_shots=1, num_bases=num_bases)  # ty: ignore[invalid-argument-type]
+            KitaevQPE(num_rounds=1, num_shots=num_shots)
 
 
 class TestNaiveQPE:

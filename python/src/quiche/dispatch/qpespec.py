@@ -14,6 +14,9 @@
 
 """Structures to define and dispatch phase estimation calculations."""
 
+from typing import Self
+
+from pydantic import model_validator
 from pydantic.dataclasses import dataclass
 from qualtran import CompositeBloq
 
@@ -26,13 +29,18 @@ from quiche.dispatch.backends import QPESpecBackend
 from quiche.simulation import QuESTRoutine
 
 
-@dataclass()
+@dataclass(frozen=True)
 class QPESpec:
     """QPE calculation specification for simulation and resource estimates."""
 
     stateprep: StateprepAlgorithm
     simulation: SimulationAlgorithm
     estimation: EstimationAlgorithm
+
+    @model_validator(mode="after")
+    def _check_compatible(self) -> Self:
+        self.estimation.check_simulation(self.simulation)
+        return self
 
     def generate[T](self, backend: QPESpecBackend[T]) -> T:
         """Generate the implementation of this QPESpec for the given backend."""
