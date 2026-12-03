@@ -47,6 +47,7 @@ from quiche.resources.bloqs.dfthc import (
     SelectDFTHC,
 )
 from quiche.resources.bloqs.dfthc.encodings import (
+    encode_inner_data,
     givens_angles,
     inner_qrom_coefficients,
     inner_qrom_signs,
@@ -974,3 +975,74 @@ class TestInnerQROMCoefficients:
         np.testing.assert_allclose(actual, expected)
 
         np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
+
+
+class TestEncodeInnerData:
+    """Tests for encoding signed coefficients as alias sampling words."""
+
+    coefficients = np.random.default_rng(3).normal(
+        size=(R_SMALL * C_SMALL, B_SMALL + 1)
+    )
+
+    def sampled(
+        self, num_bits_keep: int, rng: np.random.Generator | None = None
+    ) -> np.ndarray:
+        """Get the signed coefficients that the encoded words alias sample."""
+        qroam = InnerQROAM(
+            num_orbitals=N_SMALL,
+            num_ranks=R_SMALL,
+            num_bases=B_SMALL,
+            num_copies=C_SMALL,
+            num_bits_keep=num_bits_keep,
+            log_block_size=K_2_SMALL,
+            log_block_size_adjoint=K_2_SMALL,
+            inner_data=encode_inner_data(self.coefficients, num_bits_keep, rng=rng),
+            sign_data=(self.coefficients < 0).astype(int),
+        )
+        return sampled_coefficients(qroam)
+
+    @pytest.mark.parametrize("num_bits_keep", [3, 15])
+    def test_reproduces_signed_coefficients(self, num_bits_keep: int):
+        target = self.coefficients / np.abs(self.coefficients).sum(
+            axis=1, keepdims=True
+        )
+        # Each count is within one of M |c_i| / |c|_1, so each coefficient within a bin.
+        np.testing.assert_allclose(
+            self.sampled(num_bits_keep),
+            target,
+            rtol=0,
+            atol=1 / ((B_SMALL + 1) * 2**num_bits_keep),
+        )
+
+    def test_unbiased_rounding_mean(self):
+        num_bits_keep, num_samples = 2, 300
+        rng = np.random.default_rng(0)
+        mean = np.mean(
+            [self.sampled(num_bits_keep, rng=rng) for _ in range(num_samples)], axis=0
+        )
+        target = self.coefficients / np.abs(self.coefficients).sum(
+            axis=1, keepdims=True
+        )
+        # The mean is far closer to the target than one bin, 1/12 here.
+        np.testing.assert_allclose(mean, target, rtol=0, atol=0.01)
+
+    def test_unbiased_rounding_reproducible(self):
+        first = encode_inner_data(self.coefficients, 4, rng=np.random.default_rng(5))
+        second = encode_inner_data(self.coefficients, 4, rng=np.random.default_rng(5))
+        assert first == second
+
+    @pytest.mark.parametrize(
+        ("coefficients", "num_bits_keep", "error_msg"),
+        [
+            ([[1.0, -2.0]], 0, "must be at least 1"),
+            ([[1.0, np.nan]], B_K2_SMALL, "must be finite"),
+            ([[1.0, np.inf]], B_K2_SMALL, "must be finite"),
+            ([[1.0, -2.0], [0.0, 0.0]], B_K2_SMALL, "must have a non-zero entry"),
+        ],
+        ids=["too_few_bits", "nan", "infinite", "zero_row"],
+    )
+    def test_invalid_input(
+        self, coefficients: list[list[float]], num_bits_keep: int, error_msg: str
+    ):
+        with pytest.raises(ValueError, match=error_msg):
+            encode_inner_data(coefficients, num_bits_keep)
