@@ -74,29 +74,7 @@ def as_rotation_data(
 def as_tail_data(
     value: Iterable[tuple[SupportsIndex, SupportsIndex]] | None,
 ) -> TailData | None:
-    """
-    Coerce tail words and `G_1` bits to tuples of Python integers.
-
-    Used as the attrs converter for every ``tail_data`` field, so that lists and
-    NumPy arrays are accepted. Length and bit widths are validated by
-    ``InnerQROMTail``.
-
-    Parameters
-    ----------
-    value : Iterable[tuple[SupportsIndex, SupportsIndex]] | None
-        Iterable of ``(rotations, G_1)`` pairs, indexed ``[outer_index - RC]``,
-        or None.
-
-    Returns
-    -------
-    TailData | None
-        The pairs as a tuple of tuples of ``int``, or None if ``value`` is None.
-
-    Raises
-    ------
-    TypeError
-        If any entry is not an integer (e.g. a float).
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """Coerce tail words and `G_1` bits to tuples of Python integers."""
     if value is None:
         return None
     return TailData(tuple((index(word), index(g_1)) for word, g_1 in value))
