@@ -325,7 +325,7 @@ class InnerQROM(UnaryIterationGate):
         Number of bits in one alias sampling word.
 
         This is :math:`b_2 = \lceil \log(B + 1) \rceil + b_{k2}` (eq. (B32) of
-        [Low2025]_) plus the sign bit :math:`d_i` of ``encode_inner_data``.
+        [Low2025]_), which includes the sign bit :math:`d_i` of ``encode_inner_data``.
         """
         return self.num_bits_inner + self.num_bits_keep + 1
 
