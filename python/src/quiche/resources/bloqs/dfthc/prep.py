@@ -701,11 +701,8 @@ class InnerPrepareDFTHCAdjoint(Bloq):
     """
     Adjoint of `InnerPrepareDFTHC`, without its sign CZ.
 
-    The sign of the sampled coefficient has two factors (step 3 of
-    ``encode_inner_data``). `InnerPrepareDFTHC` applies :math:`(-1)^{f d_i}` with a CZ
-    on `compare` and `sign`. This bloq applies :math:`(-1)^{s_i}`, in the phase fixup
-    of the erasure of the inner QROAM (``QROMAdjoint``). The CZ is not repeated here,
-    so that the sign is not cancelled out.
+    Applies the adjoint of `InnerPrepareDFTHC`. Its CZ is not repeated here,
+    so that the sign is not cancelled out and gets correctly encoded by the phase fixup.
 
     Parameters
     ----------
