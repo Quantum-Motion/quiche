@@ -515,11 +515,11 @@ def encode_inner_data(
 
     # Step 1: cumulative distribution of shape (R * C, B + 2).
     cumulative = np.cumsum(np.abs(coefficients), axis=1)
-    cumulative = np.concatenate(
-        [np.zeros((num_rows, 1)), cumulative / cumulative[:, -1:]], axis=1
-    )
+    fractions = cumulative / cumulative[:, -1:]
     offsets = np.full((num_rows, 1), 0.5) if rng is None else rng.random((num_rows, 1))
-    bin_counts = np.diff(np.floor(cumulative * num_bins + offsets), axis=1)
+
+    bin_edges = np.floor(fractions * num_bins + offsets)
+    bin_counts = np.diff(bin_edges, axis=1, prepend=0)
 
     words = []
     for row, row_counts in zip(coefficients, bin_counts, strict=True):
