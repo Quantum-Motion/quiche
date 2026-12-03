@@ -59,7 +59,6 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
-- Changed `RotationData` and `TailData` in `bloqs.dfthc.encodings` from type aliases to `NewType`s.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
 
 ### Deprecated
