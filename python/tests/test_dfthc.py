@@ -49,6 +49,7 @@ from quiche.resources.bloqs.dfthc import (
 from quiche.resources.bloqs.dfthc.encodings import (
     givens_angles,
     inner_qrom_coefficients,
+    inner_qrom_signs,
     pack_integers,
     quantise_angles,
     rotation_qrom_angles,
@@ -944,3 +945,32 @@ class TestPackIntegers:
     def test_entries_must_fit(self, integers: ArrayLike):
         with pytest.raises(ValueError, match="to fit in the word"):
             pack_integers(integers, num_bits=4)
+
+
+class TestInnerQROMCoefficients:
+    """Tests for the signed SF coefficients alias sampled by the inner QROM."""
+
+    def test_reproduces_squared_factors(
+        self, dummy_dfthc_hamiltonian: DFTHCHamiltonian
+    ):
+        rng = np.random.default_rng(2)
+        hamiltonian = dummy_dfthc_hamiltonian.model_copy(
+            update={
+                "weight_vectors": rng.normal(size=(R, B, C)),
+                "identity_weights": rng.normal(size=(R, C)),
+            }
+        )
+        coefficients = inner_qrom_coefficients(hamiltonian)
+
+        assert coefficients.shape == (R * C, B + 1)
+        # Evaluate each factor at random occupations n_b in {0, 1, 2}: directly, as
+        # alpha + sum_b w_b n_b, and from the coefficients, where Z terms give 1 - n_b.
+        counts = rng.integers(0, 3, size=(R, C, B))
+        expected = hamiltonian.identity_weights + np.einsum(
+            "rbc,rcb->rc", hamiltonian.weight_vectors, counts
+        )
+        rows = coefficients.reshape(R, C, B + 1)  # Row r * C + c is factor (r, c).
+        actual = rows[..., B] + (rows[..., :B] * (1 - counts)).sum(axis=-1)
+        np.testing.assert_allclose(actual, expected)
+
+        np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
