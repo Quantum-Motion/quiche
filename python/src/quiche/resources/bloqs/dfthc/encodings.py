@@ -40,52 +40,14 @@ TailData = NewType("TailData", tuple[tuple[int, int], ...])
 def _as_word_table(
     value: Iterable[Iterable[SupportsIndex]],
 ) -> tuple[tuple[int, ...], ...]:
-    """
-    Coerce a nested iterable of integer words to nested tuples of Python integers.
-
-    Parameters
-    ----------
-    value : Iterable[Iterable[SupportsIndex]]
-        Nested iterable of integer words, indexed ``[row][column]``.
-
-    Returns
-    -------
-    tuple[tuple[int, ...], ...]
-        The words as a tuple of tuples of ``int``.
-
-    Raises
-    ------
-    TypeError
-        If any word is not an integer (e.g. a float).
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """Coerce a nested iterable of integer words to nested tuples of Python integers."""
     return tuple(tuple(index(word) for word in row) for row in value)
 
 
 def as_inner_data(
     value: Iterable[Iterable[SupportsIndex]] | None,
 ) -> InnerData | None:
-    """
-    Coerce packed alias sampling words to nested tuples of Python integers.
-
-    Used as the attrs converter for every ``inner_data`` field, so that lists and
-    NumPy arrays are accepted. Shape and bit width are validated by ``InnerQROM``.
-
-    Parameters
-    ----------
-    value : Iterable[Iterable[SupportsIndex]] | None
-        Nested iterable of integer words, indexed ``[outer_index][inner_index]``,
-        or None.
-
-    Returns
-    -------
-    InnerData | None
-        The words as a tuple of tuples of ``int``, or None if ``value`` is None.
-
-    Raises
-    ------
-    TypeError
-        If any word is not an integer (e.g. a float).
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """Coerce packed alias sampling words to nested tuples of Python integers."""
     if value is None:
         return None
     return InnerData(_as_word_table(value))
@@ -94,29 +56,7 @@ def as_inner_data(
 def as_inner_sign_data(
     value: Iterable[Iterable[SupportsIndex]] | None,
 ) -> InnerSignData | None:
-    """
-    Coerce sign bits of the SF coefficients to nested tuples of Python integers.
-
-    Used as the attrs converter for every ``sign_data`` field, so that lists and
-    NumPy arrays are accepted. Shape and bit values are validated by ``InnerQROM``,
-    which carries the bits for the phase fixup of its erasure.
-
-    Parameters
-    ----------
-    value : Iterable[Iterable[SupportsIndex]] | None
-        Nested iterable of sign bits, indexed ``[outer_index][inner_index]``, or
-        None.
-
-    Returns
-    -------
-    InnerSignData | None
-        The bits as a tuple of tuples of ``int``, or None if ``value`` is None.
-
-    Raises
-    ------
-    TypeError
-        If any bit is not an integer (e.g. a float).
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """Coerce sign bits of the SF coefficients to nested tuples of Python integers."""
     if value is None:
         return None
     return InnerSignData(_as_word_table(value))
@@ -125,27 +65,7 @@ def as_inner_sign_data(
 def as_rotation_data(
     value: Iterable[Iterable[SupportsIndex]] | None,
 ) -> RotationData | None:
-    """
-    Coerce packed rotation words to nested tuples of Python integers.
-
-    Used as the attrs converter for every ``rotation_data`` field, so that lists and
-    NumPy arrays are accepted. Shape and bit width are validated by ``RotationQROM``.
-
-    Parameters
-    ----------
-    value : Iterable[Iterable[SupportsIndex]] | None
-        Nested iterable of integer words, indexed ``[rank][inner_index]``, or None.
-
-    Returns
-    -------
-    RotationData | None
-        The words as a tuple of tuples of ``int``, or None if ``value`` is None.
-
-    Raises
-    ------
-    TypeError
-        If any word is not an integer (e.g. a float).
-    """  # ruff: ignore[docstring-extraneous-exception]
+    """Coerce packed rotation words to nested tuples of Python integers."""
     if value is None:
         return None
     return RotationData(_as_word_table(value))
