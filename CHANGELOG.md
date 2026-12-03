@@ -75,7 +75,6 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
 - Fixed QuEST bindings exiting instead of raising on validation errors before the `QuESTEnv` is initialised.
 - Fixed QuEST bindings exiting instead of raising when re-initialising a `QuESTEnv` after a failed initialisation.
-- Fixed the sign CZ of `InnerPrepareDFTHC` cancelling out in the adjoint, by adding custom adjoint.
 
 ### Security
 
