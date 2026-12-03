@@ -74,8 +74,8 @@ ham = ElectronicHamiltonian(
 from quiche.core import Errors
 
 error = Errors(
-    estimation=1e-2,
-    simulation=1e-3,
+    estimation=1e-1,
+    simulation=1e-2,
     rotations=1e-3,
     state_prep=1e-3,
     overlap=0.9,
@@ -194,4 +194,4 @@ print(f"Energy: {energy:.5f} Ha")
 # ## Next steps
 #
 # The [tutorials](../tutorials) go through each step in more depth, starting with
-# [loading datasets](01_load_dataset).
+# [loading Hamiltonians](01_loading_hamiltonians).
