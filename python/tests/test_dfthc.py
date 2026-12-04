@@ -948,6 +948,19 @@ class TestPackIntegers:
             pack_integers(integers, num_bits=4)
 
 
+class TestTailQROMAngles:
+    """Tests for the rotation angles and `G_1` bits loaded by the tail QROM."""
+
+    def test_d_1_first(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        _, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
+
+        # The fixture has eigenvalues of both signs, so both terms are present.
+        assert negative.any()
+        assert not negative.all()
+        # G_1 = 0 (D_1) for every term before the first G_1 = 1 (Q_1), eq. (B4).
+        assert list(negative) == sorted(negative)
+
+
 class TestInnerQROMCoefficients:
     """Tests for the signed SF coefficients alias sampled by the inner QROM."""
 
