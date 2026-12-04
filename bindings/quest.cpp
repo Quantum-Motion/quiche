@@ -77,25 +77,23 @@ void init_quest_bindings(nb::module_ &m) {
     // QuESTEnv still throw instead of exiting the process.
     validateconfig_setErrorHandler(QuESTErrorHandler);
 
-    // // Debug
-    // nb::module_ debug = m.def_submodule("debug");
-    // debug.def("setSeeds", checked(nb::overload_cast<vector<unsigned>>(&setSeeds)));
-    // debug.def("getSeeds", checked(nb::overload_cast<>(&getSeeds)));
-    // debug.def("setSeedsToDefault", checked(&setSeedsToDefault));
-    // debug.def("getNumSeeds", checked(&getNumSeeds));
-    // debug.def("setValidationOn", checked(&setValidationOn));
-    // debug.def("setValidationOff", checked(&setValidationOff));
-    // debug.def("setValidationEpsilonToDefault", checked(&setValidationEpsilonToDefault));
-    // debug.def("setValidationEpsilon", checked(&setValidationEpsilon));
-    // debug.def("getValidationEpsilon", checked(&getValidationEpsilon));
-    // debug.def("setMaxNumReportedItems", checked(&setMaxNumReportedItems));
-    // debug.def("setMaxNumReportedSigFigs", checked(&setMaxNumReportedSigFigs));
-    // debug.def("setNumReportedNewlines", checked(&setNumReportedNewlines));
-    // debug.def("setReportedPauliChars", checked(&setReportedPauliChars));
-    // debug.def("setReportedPauliStrStyle", checked(&setReportedPauliStrStyle));
-    // debug.def("getGpuCacheSize", checked(&getGpuCacheSize));
-    // debug.def("clearGpuCache", checked(&clearGpuCache));
-    // debug.def("getEnvironmentString", checked(&getEnvironmentString));
+    // Debug
+    quest.def("setSeeds", checked(nb::overload_cast<vector<unsigned>>(&setSeeds)), "seeds"_a);
+    quest.def("setSeedsToDefault", checked(&setSeedsToDefault));
+    quest.def("getSeeds", checked(nb::overload_cast<>(&getSeeds)));
+
+    quest.def("setValidationEpsilon", checked(&setValidationEpsilon), "epsilon"_a);
+    quest.def("setValidationEpsilonToDefault", checked(&setValidationEpsilonToDefault));
+    quest.def("getValidationEpsilon", checked(&getValidationEpsilon));
+
+    quest.def("setMaxNumReportedItems", checked(&setMaxNumReportedItems), "num_rows"_a, "num_cols"_a);
+    quest.def("setMaxNumReportedSigFigs", checked(&setMaxNumReportedSigFigs), "num_sig_figs"_a);
+    quest.def("setNumReportedNewlines", checked(&setNumReportedNewlines), "num_newlines"_a);
+    quest.def("setReportedPauliChars", checked(&setReportedPauliChars), "paulis"_a);
+    quest.def("setReportedPauliStrStyle", checked(&setReportedPauliStrStyle), "style"_a);
+
+    quest.def("getGpuCacheSize", checked(&getGpuCacheSize));
+    quest.def("clearGpuCache", checked(&clearGpuCache));
 
     // Env
     nb::class_<QuESTEnv>(quest, "QuESTEnv")
