@@ -434,7 +434,7 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     normalisation_factor : float | None, optional
         Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
-        `alpha`. If None (default), `alpha` is not implemented.
+        `alpha`. If None (default), `alpha` raises a ``ValueError``.
         :meth:`from_dfthc_hamiltonian` always sets it.
 
     Registers
@@ -910,8 +910,8 @@ class DFTHCWalkOperator(Bloq):
 
     normalisation_factor : float | None, optional
         Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
-        `alpha`. If None (default), `alpha` is not implemented.
-        :meth:`from_dfthc_hamiltonian` always sets it.
+        the `alpha` of `block_encoding`. If None (default), that `alpha` raises a
+        ``ValueError``. :meth:`from_dfthc_hamiltonian` always sets it.
 
     Registers
     ---------
