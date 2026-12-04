@@ -529,7 +529,13 @@ void init_quest_bindings(nb::module_ &m) {
 
     // FullStateDiagMatr
     nb::class_<CheckedResource<FullStateDiagMatr>>(quest, "FullStateDiagMatr")
-        .def(nb::new_(checked(&createFullStateDiagMatr)))
+        .def(nb::new_(checked([](int numQubits, std::optional<bool> distributed, std::optional<bool> gpu,
+                                 std::optional<bool> multithreaded) {
+                 return createCustomFullStateDiagMatr(numQubits, toIntFlag(distributed), toIntFlag(gpu),
+                                                      toIntFlag(multithreaded));
+             })),
+             "num_qubits"_a, nb::kw_only(), "distributed"_a = nb::none(), "gpu"_a = nb::none(),
+             "multithreaded"_a = nb::none())
         .def("destroy", &CheckedResource<FullStateDiagMatr>::destroy)
         .def("set", checked(nb::overload_cast<FullStateDiagMatr, qindex, vector<qcomp>>(&setFullStateDiagMatr)))
         .def("report", checked(&reportFullStateDiagMatr));
