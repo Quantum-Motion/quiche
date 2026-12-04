@@ -592,6 +592,89 @@ def _alias_tables(
     return alt, keep
 
 
+def encode_outer_data(
+    weights: ArrayLike,
+    num_bits_keep: int,
+    *,
+    rng: np.random.Generator | None = None,
+) -> OuterData:
+    r"""
+    Encode non-negative weights as the alias sampling data loaded by the outer QROAM.
+
+    The :math:`L = RC + N` weights :math:`\omega_{x_o}` of ``outer_qrom_weights``
+    are alias sampled ([Low2025]_, appendix B, step 2), with a keep register of
+    :math:`b_{k1}` = ``num_bits_keep`` bits. :math:`M = L 2^{b_{k1}}` bins are built
+    with one offset :math:`u` for all the weights. Outer index :math:`x_o` is
+    then sampled with probability
+
+    .. math::
+
+        \tilde{p}_{x_o} = \frac{1}{M} \left( \mathrm{keep}_{x_o}
+        + \sum_{y \,:\, \mathrm{alt}_y = x_o} \left( 2^{b_{k1}} - \mathrm{keep}_y
+        \right) \right),
+
+    within :math:`1 / M` of :math:`\omega_{x_o} / \sum_y \omega_y`. The weights
+    are non-negative, so there is no sign bit, and :math:`\mathrm{alt}_{x_o}` and
+    :math:`\mathrm{keep}_{x_o}` are kept as a pair: the outer QROAM loads them into
+    separate registers.
+
+    Parameters
+    ----------
+    weights : ArrayLike
+        An array-like object of shape ``(R * C + N,)`` containing the non-negative
+        weights, as floats.
+    num_bits_keep : int
+        Number of bits for the keep probability, :math:`b_{k1}` in [Low2025]_.
+    rng : np.random.Generator, optional
+        Random number generator for unbiased rounding ([Low2025]_, appendix D).
+        If None (default), the cumulative bin counts are rounded to the nearest
+        integer.
+
+    Returns
+    -------
+    OuterData
+        ``(alt, keep)`` pairs, indexed ``[outer_index]``, with ``alt`` in
+        ``[0, R * C + N)`` and ``keep`` in ``[0, 2**num_bits_keep)``.
+
+    Raises
+    ------
+    ValueError
+        If `num_bits_keep` < 1.
+    ValueError
+        If weights are NaN or infinite.
+    ValueError
+        If any weight is negative.
+    ValueError
+        If every weight is zero.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    if num_bits_keep < 1:
+        error_msg = f"`num_bits_keep` must be at least 1, got {num_bits_keep}."
+        raise ValueError(error_msg)
+
+    weights = np.asarray(weights, dtype=float)
+    if not np.all(np.isfinite(weights)):
+        error_msg = "`weights` must be finite, got NaN or infinite values."
+        raise ValueError(error_msg)
+
+    if np.any(weights < 0):
+        error_msg = "`weights` must be non-negative."
+        raise ValueError(error_msg)
+
+    if not np.any(weights):
+        error_msg = "`weights` must have a non-zero entry."
+        raise ValueError(error_msg)
+
+    # The weights form a single row, sampled with one alias table.
+    alt, keep = _alias_tables(weights[np.newaxis], num_bits_keep, rng=rng)
+    return OuterData(tuple(zip(alt[0].tolist(), keep[0].tolist(), strict=True)))
+
+
 def encode_inner_data(
     coefficients: ArrayLike,
     num_bits_keep: int,
@@ -606,7 +689,7 @@ def encode_inner_data(
     :math:`|c_i|` ([Low2025]_, appendix B, step 4), with a keep register of
     :math:`b_{k2}` = ``num_bits_keep`` bits.
 
-    1. and 2. Covered by `_alias_tables`.
+    1. and 2. Done by `_alias_tables`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
        :math:`s_i = [c_i < 0]` (:math:`s_i = 1` if :math:`c_i < 0`,
