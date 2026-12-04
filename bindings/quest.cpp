@@ -15,11 +15,13 @@
  */
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/complex.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -40,6 +42,7 @@ using bindings::QuESTErrorHandler;
 using bindings::ResourceRegistry;
 
 namespace nb = nanobind;
+using namespace nb::literals;
 
 namespace {
 
@@ -55,6 +58,8 @@ void attemptEnvInit(const std::function<void()> &init) {
     init();
     envInitFailed = false;
 }
+
+int toIntFlag(std::optional<bool> flag) { return flag ? static_cast<int>(*flag) : -1; }
 
 } // namespace
 
@@ -92,14 +97,12 @@ void init_quest_bindings(nb::module_ &m) {
 
     // Env
     nb::class_<QuESTEnv>(quest, "QuESTEnv")
-        .def(nb::new_([] {
-            attemptEnvInit([] { initQuESTEnv(); });
-            return getQuESTEnv();
-        }))
-        .def(nb::new_([](int distrib, int gpu, int multithread) {
-            attemptEnvInit([=] { initCustomQuESTEnv(distrib, gpu, multithread); });
-            return getQuESTEnv();
-        }))
+        .def(nb::new_([](std::optional<bool> distributed, std::optional<bool> gpu, std::optional<bool> multithreaded) {
+                 attemptEnvInit(
+                     [=] { initCustomQuESTEnv(toIntFlag(distributed), toIntFlag(gpu), toIntFlag(multithreaded)); });
+                 return getQuESTEnv();
+             }),
+             nb::kw_only(), "distributed"_a = nb::none(), "gpu"_a = nb::none(), "multithreaded"_a = nb::none())
         .def_static("report", checked(&reportQuESTEnv))
         .def("__enter__", [](QuESTEnv &self) { return self; })
         .def("__exit__",
@@ -109,7 +112,7 @@ void init_quest_bindings(nb::module_ &m) {
                  return false;
              })
         .def("sync", [](QuESTEnv &) { syncQuESTEnv(); })
-        .def("isInit", [](QuESTEnv &) { return isQuESTEnvInit(); });
+        .def("isInit", [](QuESTEnv &) { return static_cast<bool>(isQuESTEnvInit()); });
 
     // PauliStr
     nb::class_<PauliStr>(quest, "PauliStr")
