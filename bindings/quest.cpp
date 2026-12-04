@@ -155,7 +155,7 @@ void init_quest_bindings(nb::module_ &m) {
         .def("initPureState", checked(&initPureState))
         .def("initClassicalState", checked(&initClassicalState))
         .def("initDebugState", checked(&initDebugState))
-        .def("initArbitraryPureState", checked(&initArbitraryPureState))
+        // .def("initArbitraryPureState", checked(&initArbitraryPureState))
         .def("initRandomPureState", checked(&initRandomPureState))
         .def("initRandomMixedState", checked(&initRandomMixedState))
 
