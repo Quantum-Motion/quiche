@@ -725,9 +725,18 @@ class DFTHCBlockEncoding(BlockEncoding):
         block encoding of :math:`H_{SA} - \Lambda I` with normalisation factor
         :math:`\Lambda` (eq. (33)). If no data is used, this raises
         ``NotImplementedError``.
+
+        Raises
+        ------
+        ValueError
+            If `normalisation_factor` is not set, as for placeholder data.
         """
         if self.normalisation_factor is None:
-            raise NotImplementedError
+            err_msg = (
+                "`normalisation_factor` is not set: build the block encoding with "
+                "`from_dfthc_hamiltonian` or pass `normalisation_factor`."
+            )
+            raise ValueError(err_msg)
         return self.normalisation_factor
 
     @property
