@@ -131,14 +131,19 @@ void init_quest_bindings(nb::module_ &m) {
 
     // Qureg
     nb::class_<CheckedResource<Qureg>>(quest, "Qureg")
-        .def(nb::new_(checked(&createQureg)))
+        .def(nb::new_(checked([](int numQubits, bool density, std::optional<bool> distributed, std::optional<bool> gpu,
+                                 std::optional<bool> multithreaded) {
+                 return createCustomQureg(numQubits, density, toIntFlag(distributed), toIntFlag(gpu),
+                                          toIntFlag(multithreaded));
+             })),
+             "num_qubits"_a, nb::kw_only(), "density"_a = false, "distributed"_a = nb::none(), "gpu"_a = nb::none(),
+             "multithreaded"_a = nb::none())
         .def("destroy", &CheckedResource<Qureg>::destroy)
 
-        // Constructors
-        .def_static("createDensityQureg", checked(&createDensityQureg))
-        .def_static("createForcedQureg", checked(&createForcedQureg))
-        .def_static("createForcedDensityQureg", checked(&createForcedDensityQureg))
-        .def_static("createCustomQureg", checked(&createCustomQureg))
+        .def_static("createForcedQureg", checked([](int numQubits, bool density) {
+                        return density ? createForcedDensityQureg(numQubits) : createForcedQureg(numQubits);
+                    }),
+                    "num_qubits"_a, nb::kw_only(), "density"_a = false)
         .def("createCloneQureg", checked(&createCloneQureg))
 
         // Initialisations
