@@ -724,7 +724,7 @@ class DFTHCBlockEncoding(BlockEncoding):
         The bloq block encodes :math:`H_{SA} / \Lambda - 1` (eq. (10)), so it is a
         block encoding of :math:`H_{SA} - \Lambda I` with normalisation factor
         :math:`\Lambda` (eq. (33)). If no data is used, this raises
-        ``NotImplementedError``.
+        ``ValueError``.
 
         Raises
         ------
