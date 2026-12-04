@@ -533,13 +533,14 @@ def _alias_tables(
     r"""
     Build an alias table for each row of non-negative weights.
 
-    1. Spread :math:`M = L 2^{b_k2}` bins over the entries. With the cumulative
-       fractions :math:`P_i = \sum_{j < i} |c_j| / \sum_j |c_j|` and an offset
-       :math:`u` shared by the whole row, entry :math:`i` gets
+    1. Spread :math:`M = L 2^{b_k}` bins over the :math:`L` entries of a row, with
+       :math:`b_k` = ``num_bits_keep``. With the cumulative fractions
+       :math:`P_i = \sum_{j < i} w_j / \sum_j w_j` and an offset :math:`u` shared
+       by the whole row, entry :math:`i` gets
 
        .. math::
 
-       n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
+            n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
 
        bins. Every :math:`n_i \geq 0`, :math:`\sum_i n_i = M`, and each
        :math:`n_i` is within one bin of :math:`M |c_i| / \sum_j |c_j|`. With
@@ -689,7 +690,15 @@ def encode_inner_data(
     :math:`|c_i|` ([Low2025]_, appendix B, step 4), with a keep register of
     :math:`b_{k2}` = ``num_bits_keep`` bits.
 
-    1. and 2. Done by `_alias_tables`.
+    1. Spread :math:`M = L 2^{b_{k2}}` bins over the entries, in proportion to
+       :math:`|c_i|`. The cumulative bin counts are rounded to the nearest bin or,
+       with `rng`, at random so that the counts are unbiased ([Low2025]_,
+       appendix D). Each count is within one bin of :math:`M |c_i| / \sum_j |c_j|`.
+
+    2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
+       from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
+       ([Qualtran]_), so that each entry is sampled with probability exactly its
+       count divided by :math:`M`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
        :math:`s_i = [c_i < 0]` (:math:`s_i = 1` if :math:`c_i < 0`,
