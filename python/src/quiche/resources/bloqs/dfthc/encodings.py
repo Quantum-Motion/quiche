@@ -524,6 +524,74 @@ def pack_integers(integer_angles: ArrayLike, num_bits: int) -> int:
     return word
 
 
+def _alias_tables(
+    weights: NDArray[np.float64],
+    num_bits_keep: int,
+    *,
+    rng: np.random.Generator | None,
+) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
+    r"""
+    Build an alias table for each row of non-negative weights.
+
+    1. Spread :math:`M = L 2^{b_k2}` bins over the entries. With the cumulative
+       fractions :math:`P_i = \sum_{j < i} |c_j| / \sum_j |c_j|` and an offset
+       :math:`u` shared by the whole row, entry :math:`i` gets
+
+       .. math::
+
+       n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
+
+       bins. Every :math:`n_i \geq 0`, :math:`\sum_i n_i = M`, and each
+       :math:`n_i` is within one bin of :math:`M |c_i| / \sum_j |c_j|`. With
+       :math:`u = 1/2` the cumulative counts are rounded to the nearest bin. With
+       :math:`u` uniform in :math:`[0, 1)` the counts are unbiased,
+       :math:`\mathbb{E}[n_i] = M |c_i| / \sum_j |c_j|` ([Low2025]_, appendix D).
+
+    2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
+       from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
+       ([Qualtran]_). The counts are whole numbers adding up to :math:`M`, so
+       entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
+
+    Parameters
+    ----------
+    weights : NDArray[np.float64]
+        An array of shape ``(num_rows, L)`` containing non-negative weights, with
+        at least one non-zero entry in each row.
+    num_bits_keep : int
+        Number of bits for the keep probability.
+    rng : np.random.Generator or None
+        Random number generator for the offset of each row. If None, the offset
+        is 1/2.
+
+    Returns
+    -------
+    alt : NDArray[np.int64]
+        The alternative indices, of shape ``(num_rows, L)``.
+    keep : NDArray[np.int64]
+        The keep numerators, of shape ``(num_rows, L)``, each in
+        ``[0, 2**num_bits_keep)``.
+    """
+    num_rows, num_entries = weights.shape
+    num_bins = num_entries * 2**num_bits_keep
+
+    # Step 1: cumulative distribution of shape (num_rows, L).
+    cumulative = np.cumsum(weights, axis=1)
+    fractions = cumulative / cumulative[:, -1:]
+    offsets = np.full((num_rows, 1), 0.5) if rng is None else rng.random((num_rows, 1))
+
+    bin_edges = np.floor(fractions * num_bins + offsets)
+    bin_counts = np.diff(bin_edges, axis=1, prepend=0)
+
+    # Step 2: the alias table of each row.
+    alt = np.empty((num_rows, num_entries), dtype=np.int64)
+    keep = np.empty((num_rows, num_entries), dtype=np.int64)
+    for row, row_counts in enumerate(bin_counts):
+        alt[row], keep[row], _ = preprocess_probabilities_for_reversible_sampling(
+            row_counts.tolist(), sub_bit_precision=num_bits_keep
+        )
+    return alt, keep
+
+
 def encode_inner_data(
     coefficients: ArrayLike,
     num_bits_keep: int,
@@ -538,24 +606,7 @@ def encode_inner_data(
     :math:`|c_i|` ([Low2025]_, appendix B, step 4), with a keep register of
     :math:`b_{k2}` = ``num_bits_keep`` bits.
 
-    1. Spread :math:`M = L 2^{b_k2}` bins over the entries. With the cumulative
-       fractions :math:`P_i = \sum_{j < i} |c_j| / \sum_j |c_j|` and an offset
-       :math:`u` shared by the whole row, entry :math:`i` gets
-
-       .. math::
-
-           n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
-
-       bins. Every :math:`n_i \geq 0`, :math:`\sum_i n_i = M`, and each
-       :math:`n_i` is within one bin of :math:`M |c_i| / \sum_j |c_j|`. With
-       :math:`u = 1/2` the cumulative counts are rounded to the nearest bin. With
-       :math:`u` uniform in :math:`[0, 1)` the counts are unbiased,
-       :math:`\mathbb{E}[n_i] = M |c_i| / \sum_j |c_j|` ([Low2025]_, appendix D).
-
-    2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
-       from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
-       ([Qualtran]_). The counts are whole numbers adding up to :math:`M`, so
-       entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
+    1. and 2. Covered by `_alias_tables`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
        :math:`s_i = [c_i < 0]` (:math:`s_i = 1` if :math:`c_i < 0`,
@@ -625,32 +676,17 @@ def encode_inner_data(
         error_msg = "Each row of `coefficients` must have a non-zero entry."
         raise ValueError(error_msg)
 
-    num_rows, num_inner = coefficients.shape
-    num_bins = num_inner * 2**num_bits_keep
-
-    # Step 1: cumulative distribution of shape (R * C, B + 2).
-    cumulative = np.cumsum(np.abs(coefficients), axis=1)
-    fractions = cumulative / cumulative[:, -1:]
-    offsets = np.full((num_rows, 1), 0.5) if rng is None else rng.random((num_rows, 1))
-
-    bin_edges = np.floor(fractions * num_bins + offsets)
-    bin_counts = np.diff(bin_edges, axis=1, prepend=0)
+    # Steps 1 and 2: the alias table of each row.
+    alt, keep = _alias_tables(np.abs(coefficients), num_bits_keep, rng=rng)
 
     words = []
-    for row, row_counts in zip(coefficients, bin_counts, strict=True):
-        # Step 2: the alias table.
-        alt, keep, _ = preprocess_probabilities_for_reversible_sampling(
-            row_counts.tolist(), sub_bit_precision=num_bits_keep
-        )
-        alt = np.array(alt, dtype=np.int64)
-        keep = np.array(keep, dtype=np.int64)
-
+    for row, row_alt, row_keep in zip(coefficients, alt, keep, strict=True):
         # Step 3: sign bit d_i.
         sign = (row < 0).astype(np.int64)
-        swap_sign = sign ^ sign[alt]
+        swap_sign = sign ^ sign[row_alt]
 
         # Step 4: pack (alt, keep, d) into 1 word.
-        row_words = (alt << (num_bits_keep + 1)) | (keep << 1) | swap_sign
+        row_words = (row_alt << (num_bits_keep + 1)) | (row_keep << 1) | swap_sign
         words.append(tuple(row_words.tolist()))
 
     return InnerData(tuple(words))
