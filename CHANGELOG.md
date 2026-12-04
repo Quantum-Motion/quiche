@@ -32,10 +32,9 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
 - Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
 - Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
-- Added `outer_qrom_weights` to `bloqs.dfthc.encodings` to compute the alias sampling weights of the outer indices, for the SF terms followed by the tail terms.
 - Added `outer_qrom_weights` and `encode_outer_data` to `bloqs.dfthc.encodings` to encode the weights of the outer indices as alias sampling data for the outer QROAM.
 - Added an `outer_data` field to the DFTHC bloqs to load this data into the outer QROAM, set by `from_dfthc_hamiltonian`.
-- Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns.
+- Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
 
 ### Changed
 - Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
