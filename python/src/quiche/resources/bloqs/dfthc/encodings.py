@@ -604,8 +604,9 @@ def encode_outer_data(
 
     The :math:`L = RC + N` weights :math:`\omega_{x_o}` of ``outer_qrom_weights``
     are alias sampled ([Low2025]_, appendix B, step 2), with a keep register of
-    :math:`b_{k1}` = ``num_bits_keep`` bits. :math:`M = L 2^{b_{k1}}` bins are built
-    with one offset :math:`u` for all the weights. Outer index :math:`x_o` is
+    :math:`b_{k1}` = ``num_bits_keep`` bits. The bins and the alias table are built
+    as in steps 1 and 2 of :func:`encode_inner_data`, with :math:`M = L 2^{b_{k1}}`
+    bins and one offset :math:`u` for all the weights. Outer index :math:`x_o` is
     then sampled with probability
 
     .. math::
