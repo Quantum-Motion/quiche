@@ -122,6 +122,50 @@ def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.arctan2(suffix_norm, current)
 
 
+def _tail_eigendecomposition(
+    dfthc_hamiltonian: DFTHCHamiltonian,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    r"""
+    Diagonalise the sum-of-squares one body matrix in the order of the tail terms.
+
+    Calculate the eigenvalues and eigenvectors of the sum-of-squares one body
+    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
+    terms and negative ones the :math:`Q_1` terms, which are flagged by
+    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
+    come first.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors.
+
+    Returns
+    -------
+    eigenvalues : NDArray[np.float64]
+        The eigenvalues :math:`\varepsilon_j` in descending order, of shape ``(N,)``.
+    eigenvectors : NDArray[np.float64]
+        The eigenvectors, of shape ``(N, N)``, with row :math:`j` the eigenvector of
+        :math:`\varepsilon_j`.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
+
+    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
+    # first (eq. (B4)).
+    eigenvalues = eigenvalues[::-1]
+
+    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
+    # one vector per row.
+    eigenvectors = eigenvectors[:, ::-1].T
+
+    return eigenvalues, eigenvectors
+
+
 def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
     """
     Compute the Givens rotation angles loaded by ``RotationQROM``.
@@ -181,15 +225,7 @@ def tail_qrom_angles(
         by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
         Oct. 2025.
     """
-    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
-
-    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
-    # first (eq. (B4)).
-    eigenvalues = eigenvalues[::-1]
-
-    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
-    # one vector per row.
-    eigenvectors = eigenvectors[:, ::-1].T
+    eigenvalues, eigenvectors = _tail_eigendecomposition(dfthc_hamiltonian)
 
     # `G_1` = 1 flags Q_1 terms, which have negative eigenvalues.
     return givens_angles(eigenvectors), eigenvalues < 0
