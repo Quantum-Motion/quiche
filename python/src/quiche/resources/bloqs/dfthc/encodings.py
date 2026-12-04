@@ -330,7 +330,7 @@ def _tail_eigendecomposition(
     """
     eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
 
-    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
+    # `np.linalg.eigh` sorts in ascending order, so reversing puts the D_1 terms
     # first (eq. (B4)).
     eigenvalues = eigenvalues[::-1]
 
