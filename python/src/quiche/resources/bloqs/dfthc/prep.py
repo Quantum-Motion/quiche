@@ -38,14 +38,14 @@ from qualtran.resource_counting import (
 from qualtran.symbolics import bit_length
 
 from quiche.resources.bloqs.dfthc.encodings import (
-    OuterData,
     InnerData,
     InnerSignData,
+    OuterData,
     RotationData,
     TailData,
-    as_outer_data,
     as_inner_data,
     as_inner_sign_data,
+    as_outer_data,
     as_rotation_data,
     as_tail_data,
 )
