@@ -47,6 +47,7 @@ from quiche.resources.bloqs.dfthc import (
     SelectDFTHC,
 )
 from quiche.resources.bloqs.dfthc.encodings import (
+    encode_outer_data,
     encode_inner_data,
     givens_angles,
     inner_qrom_coefficients,
@@ -74,7 +75,8 @@ K_1 = K_4 = 2
 K_2 = K_5 = 4
 S = 7
 N_SMALL, R_SMALL, B_SMALL, C_SMALL, B_ROT_SMALL = 4, 3, 2, 2, 6
-B_K2_SMALL, K_2_SMALL = 3, 1
+B_K1_SMALL = B_K2_SMALL = 3
+K_2_SMALL = 1
 
 RESOLUTION = 4 * np.pi / 2**N_SMALL  # The angle of the least significant bit.
 
@@ -166,6 +168,20 @@ def sampled_coefficients(qroam: InnerQROAM) -> np.ndarray:
             sampled[outer_index, i] += keep * (-1) ** s
             sampled[outer_index, alt] += (num_keep - keep) * (-1) ** (s ^ d)
     return sampled / (num_inner * num_keep)
+
+
+def sampled_probabilities(
+    outer_data: tuple[tuple[int, int], ...], num_bits_keep: int
+) -> np.ndarray:
+    """Get the probabilities that alias sampling with the outer data gives."""
+    num_outer, num_keep = len(outer_data), 2**num_bits_keep
+    sampled = np.zeros(num_outer)
+    for outer_index, (alt, keep) in enumerate(outer_data):
+        # Index x_o is kept for `keep` of the values of sigma, and its alias is
+        # swapped in for the rest.
+        sampled[outer_index] += keep
+        sampled[alt] += num_keep - keep
+    return sampled / (num_outer * num_keep)
 
 
 class TestOuterPrepareDFTHC:
@@ -962,35 +978,6 @@ class TestTailQROMAngles:
         assert list(negative) == sorted(negative)
 
 
-class TestInnerQROMCoefficients:
-    """Tests for the signed SF coefficients alias sampled by the inner QROM."""
-
-    def test_reproduces_squared_factors(
-        self, dummy_dfthc_hamiltonian: DFTHCHamiltonian
-    ):
-        rng = np.random.default_rng(2)
-        hamiltonian = dummy_dfthc_hamiltonian.model_copy(
-            update={
-                "weight_vectors": rng.normal(size=(R, B, C)),
-                "identity_weights": rng.normal(size=(R, C)),
-            }
-        )
-        coefficients = inner_qrom_coefficients(hamiltonian)
-
-        assert coefficients.shape == (R * C, B + 1)
-        # Evaluate each factor at random occupations n_b in {0, 1, 2}: directly, as
-        # alpha + sum_b w_b n_b, and from the coefficients, where Z terms give 1 - n_b.
-        counts = rng.integers(0, 3, size=(R, C, B))
-        expected = hamiltonian.identity_weights + np.einsum(
-            "rbc,rcb->rc", hamiltonian.weight_vectors, counts
-        )
-        rows = coefficients.reshape(R, C, B + 1)  # Row r * C + c is factor (r, c).
-        actual = rows[..., B] + (rows[..., :B] * (1 - counts)).sum(axis=-1)
-        np.testing.assert_allclose(actual, expected)
-
-        np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
-
-
 class TestOuterQROMWeights:
     """Tests for the outer index weights alias sampled by the outer QROAM."""
 
@@ -1023,6 +1010,91 @@ class TestOuterQROMWeights:
         # order, so the outer weights and the tail data agree.
         signs = np.where(negative, -1, 1)
         np.testing.assert_allclose(signs * tail_weights / 2, eigenvalues[::-1])
+
+
+class TestInnerQROMCoefficients:
+    """Tests for the signed SF coefficients alias sampled by the inner QROM."""
+
+    def test_reproduces_squared_factors(
+        self, dummy_dfthc_hamiltonian: DFTHCHamiltonian
+    ):
+        rng = np.random.default_rng(2)
+        hamiltonian = dummy_dfthc_hamiltonian.model_copy(
+            update={
+                "weight_vectors": rng.normal(size=(R, B, C)),
+                "identity_weights": rng.normal(size=(R, C)),
+            }
+        )
+        coefficients = inner_qrom_coefficients(hamiltonian)
+
+        assert coefficients.shape == (R * C, B + 1)
+        # Evaluate each factor at random occupations n_b in {0, 1, 2}: directly, as
+        # alpha + sum_b w_b n_b, and from the coefficients, where Z terms give 1 - n_b.
+        counts = rng.integers(0, 3, size=(R, C, B))
+        expected = hamiltonian.identity_weights + np.einsum(
+            "rbc,rcb->rc", hamiltonian.weight_vectors, counts
+        )
+        rows = coefficients.reshape(R, C, B + 1)  # Row r * C + c is factor (r, c).
+        actual = rows[..., B] + (rows[..., :B] * (1 - counts)).sum(axis=-1)
+        np.testing.assert_allclose(actual, expected)
+
+        np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
+
+
+class TestEncodeOuterData:
+    """Tests for encoding non-negative weights as alias sampling data."""
+
+    weights = np.random.default_rng(3).random(R_SMALL * C_SMALL + N_SMALL)
+
+    def sampled(
+        self, num_bits_keep: int, rng: np.random.Generator | None = None
+    ) -> np.ndarray:
+        """Get the probabilities that the encoded data alias samples."""
+        outer_data = encode_outer_data(self.weights, num_bits_keep, rng=rng)
+        return sampled_probabilities(outer_data, num_bits_keep)
+
+    @pytest.mark.parametrize("num_bits_keep", [3, 15])
+    def test_reproduces_weights(self, num_bits_keep: int):
+        # Each count is within one of M w / |w|_1, so each probability within a bin.
+        np.testing.assert_allclose(
+            self.sampled(num_bits_keep),
+            self.weights / self.weights.sum(),
+            rtol=0,
+            atol=1 / ((R_SMALL * C_SMALL + N_SMALL) * 2**num_bits_keep),
+        )
+
+    def test_unbiased_rounding_mean(self):
+        num_bits_keep, num_samples = 2, 300
+        rng = np.random.default_rng(0)
+        mean = np.mean(
+            [self.sampled(num_bits_keep, rng=rng) for _ in range(num_samples)], axis=0
+        )
+        # The mean is far closer to the target than one bin, 1/40 here.
+        np.testing.assert_allclose(
+            mean, self.weights / self.weights.sum(), rtol=0, atol=0.005
+        )
+
+    def test_unbiased_rounding_reproducible(self):
+        first = encode_outer_data(self.weights, 4, rng=np.random.default_rng(5))
+        second = encode_outer_data(self.weights, 4, rng=np.random.default_rng(5))
+        assert first == second
+
+    @pytest.mark.parametrize(
+        ("weights", "num_bits_keep", "error_msg"),
+        [
+            ([1.0, 2.0], 0, "must be at least 1"),
+            ([1.0, np.nan], B_K1_SMALL, "must be finite"),
+            ([1.0, np.inf], B_K1_SMALL, "must be finite"),
+            ([1.0, -2.0], B_K1_SMALL, "must be non-negative"),
+            ([0.0, 0.0], B_K1_SMALL, "must have a non-zero entry"),
+        ],
+        ids=["too_few_bits", "nan", "infinite", "negative", "zero"],
+    )
+    def test_invalid_input(
+        self, weights: list[float], num_bits_keep: int, error_msg: str
+    ):
+        with pytest.raises(ValueError, match=error_msg):
+            encode_outer_data(weights, num_bits_keep)
 
 
 class TestEncodeInnerData:
