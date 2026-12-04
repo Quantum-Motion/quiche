@@ -528,6 +528,13 @@ class DFTHCBlockEncoding(BlockEncoding):
             )
             raise ValueError(err_msg)
 
+        if self.normalisation_factor is not None and not self.normalisation_factor > 0:
+            err_msg = (
+                "`normalisation_factor` must be positive, got "
+                f"{self.normalisation_factor}."
+            )
+            raise ValueError(err_msg)
+
     @classmethod
     def from_dfthc_hamiltonian(  # noqa: PLR0913
         cls,
