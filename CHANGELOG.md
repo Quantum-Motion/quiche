@@ -32,6 +32,10 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
 - Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
 - Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
+- Added `quiche.algorithms` subpackage defining state preparation (`IdentityStateprep`, `BitstringStateprep`), Hamiltonian simulation (`Trotter`, `QDRIFT`, `Qubitisation`), block encoding PREP (`AliasSampling`, `ExactRotationTree`, `QROMRotationTree`) and phase estimation (`TextbookQPE`, `IterativeQPE`, `KitaevQPE`, `NaiveQPE`) algorithms.
+- Added `from_error` constructors to define algorithms from a target error where supported (and failure probability for phase estimation).
+- Added `quiche.algorithms.simulation.max_unaliased_time` to get the largest evolution time without phase wraparound.
+- Added `NaiveQPE` with `Trotter` and `QDRIFT` to the QuEST backend.
 
 ### Changed
 - Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
@@ -60,6 +64,17 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
+- Changed `QPESpec` to take `stateprep`, `simulation` and `estimation` algorithm instances.
+- Changed `QPESpec` to no longer derive routine parameters from an error budget (use algorithm instance error constructors to build from an error budget).
+- Updated `QPESpec` to be frozen and reject incompatible estimation and simulation combinations.
+- Changed `QPESpec.to_qualtran` and `QPESpec.to_quest` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
+- Moved `Mapping` from `quiche.core` to `quiche.chemistry`.
+- Changed `SecondQuantisedHamiltonian.to_qubit_hamiltonian` to return a `PauliSum`.
+- Changed `get_hf_state`'s argument order to `num_electrons, num_spin_orbitals`.
+- Changed `get_hf_state`, `get_jw_state`, `get_parity_state`, `get_bk_state` and `get_qubit_state` to return tuples rather than NumPy arrays.
+- Changed `logical_rotations_to_tgates` to take a `total_error` rather than `Errors`, and to round T gates per rotation up rather than down.
+- Renamed the `quiche.resources.bloqs.state_prep` module to `stateprep`.
+- Renamed `QuregLayout`'s `num_index` and `index` to `num_simulation` and `simulation`.
 
 ### Deprecated
 
@@ -69,6 +84,10 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
 - Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
+- Removed `PhaseEstimation` and `Simulation` enums (use the `quiche.algorithms` classes instead).
+- Removed `Errors` and `quiche.dispatch.budget` (use the algorithms' `from_error` constructors instead).
+- Removed `ElectronicHamiltonian` (use `PauliSum` instead).
+- Removed `HartreeFockState` (use `BitstringStateprep.hartree_fock` instead).
 
 ### Fixed
 - Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
