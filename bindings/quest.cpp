@@ -118,17 +118,19 @@ void init_quest_bindings(nb::module_ &m) {
 
     // PauliStr
     nb::class_<PauliStr>(quest, "PauliStr")
-        .def(nb::new_(checked(nb::overload_cast<string, vector<int>>(&getPauliStr))))
-        .def(nb::new_(checked(nb::overload_cast<string>(&getPauliStr))))
+        .def(nb::new_(checked(nb::overload_cast<string, vector<int>>(&getPauliStr))), "paulis"_a, "indices"_a)
+        .def(nb::new_(checked(nb::overload_cast<string>(&getPauliStr))), "paulis"_a)
         .def("report", checked(&reportPauliStr));
 
     // PauliStrSum
     nb::class_<CheckedResource<PauliStrSum>>(quest, "PauliStrSum")
-        .def(nb::new_(checked(nb::overload_cast<vector<PauliStr>, vector<qcomp>>(&createPauliStrSum))))
-        .def(nb::new_(checked(nb::overload_cast<string>(&createInlinePauliStrSum))))
+        .def(nb::new_(checked(nb::overload_cast<vector<PauliStr>, vector<qcomp>>(&createPauliStrSum))), "strings"_a,
+             "coeffs"_a)
+        .def(nb::new_(checked(nb::overload_cast<string>(&createInlinePauliStrSum))), "string"_a)
         .def("destroy", &CheckedResource<PauliStrSum>::destroy)
-        .def_static("fromFile", checked(nb::overload_cast<string>(&createPauliStrSumFromFile)))
-        .def_static("fromReversedFile", checked(nb::overload_cast<string>(&createPauliStrSumFromReversedFile)))
+        .def_static("fromFile", checked(nb::overload_cast<string>(&createPauliStrSumFromFile)), "filename"_a)
+        .def_static("fromReversedFile", checked(nb::overload_cast<string>(&createPauliStrSumFromReversedFile)),
+                    "filename"_a)
         .def("report", checked(&reportPauliStrSum));
 
     // Qureg
@@ -490,7 +492,7 @@ void init_quest_bindings(nb::module_ &m) {
              })),
              "matrices"_a)
         .def("destroy", &CheckedResource<KrausMap>::destroy)
-        .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)))
+        .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)), "matrices"_a)
         .def("report", checked(&reportKrausMap));
 
     // SuperOp
@@ -502,41 +504,41 @@ void init_quest_bindings(nb::module_ &m) {
              })),
              "matrix"_a)
         .def("destroy", &CheckedResource<SuperOp>::destroy)
-        .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)))
+        .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)), "matrix"_a)
         .def("report", checked(&reportSuperOp));
 
     // CompMatr1
     nb::class_<CompMatr1>(quest, "CompMatr1")
-        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr1))))
+        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr1))), "matrix"_a)
         .def("report", checked(&reportCompMatr1));
 
     // CompMatr2
     nb::class_<CompMatr2>(quest, "CompMatr2")
-        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr2))))
+        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr2))), "matrix"_a)
         .def("report", checked(&reportCompMatr2));
 
     // CompMatr
     nb::class_<CheckedResource<CompMatr>>(quest, "CompMatr")
-        .def(nb::new_(checked(&createCompMatr)))
+        .def(nb::new_(checked(&createCompMatr)), "num_qubits"_a)
         .def("destroy", &CheckedResource<CompMatr>::destroy)
-        .def("set", checked(nb::overload_cast<CompMatr, vector<vector<qcomp>>>(&setCompMatr)))
+        .def("set", checked(nb::overload_cast<CompMatr, vector<vector<qcomp>>>(&setCompMatr)), "matrix"_a)
         .def("report", checked(&reportCompMatr));
 
     // DiagMatr1
     nb::class_<DiagMatr1>(quest, "DiagMatr1")
-        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr1))))
+        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr1))), "elements"_a)
         .def("report", checked(&reportDiagMatr1));
 
     // DiagMatr2
     nb::class_<DiagMatr2>(quest, "DiagMatr2")
-        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr2))))
+        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr2))), "elements"_a)
         .def("report", checked(&reportDiagMatr2));
 
     // DiagMatr
     nb::class_<CheckedResource<DiagMatr>>(quest, "DiagMatr")
-        .def(nb::new_(checked(&createDiagMatr)))
+        .def(nb::new_(checked(&createDiagMatr)), "num_qubits"_a)
         .def("destroy", &CheckedResource<DiagMatr>::destroy)
-        .def("set", checked(nb::overload_cast<DiagMatr, vector<qcomp>>(&setDiagMatr)))
+        .def("set", checked(nb::overload_cast<DiagMatr, vector<qcomp>>(&setDiagMatr)), "elements"_a)
         .def("report", checked(&reportDiagMatr));
 
     // FullStateDiagMatr
@@ -549,6 +551,7 @@ void init_quest_bindings(nb::module_ &m) {
              "num_qubits"_a, nb::kw_only(), "distributed"_a = nb::none(), "gpu"_a = nb::none(),
              "multithreaded"_a = nb::none())
         .def("destroy", &CheckedResource<FullStateDiagMatr>::destroy)
-        .def("set", checked(nb::overload_cast<FullStateDiagMatr, qindex, vector<qcomp>>(&setFullStateDiagMatr)))
+        .def("set", checked(nb::overload_cast<FullStateDiagMatr, qindex, vector<qcomp>>(&setFullStateDiagMatr)),
+             "start_index"_a, "elements"_a)
         .def("report", checked(&reportFullStateDiagMatr));
 }
