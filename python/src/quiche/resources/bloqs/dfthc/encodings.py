@@ -327,6 +327,73 @@ def inner_qrom_signs(dfthc_hamiltonian: DFTHCHamiltonian) -> InnerSignData:
     return InnerSignData(tuple(tuple(row) for row in signs.astype(int).tolist()))
 
 
+def outer_qrom_weights(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
+    r"""
+    Compute the weights of the outer indices that the outer QROAM alias samples.
+
+    The outer state preparation (eq. (B10) of [Low2025]_) gives the outer index
+    :math:`x_o` the probability :math:`\omega_{x_o} / (2 \Lambda)`. The weights
+    :math:`\omega_{x_o}` are the squared normalisations :math:`\lambda^2` summed in
+    eqs. (B6) to (B8).
+
+    1. The SF term :math:`(r, c)`, at :math:`x_o = rC + c < RC`, has the squared
+       normalisation of eqs. (32) and (B6):
+
+       .. math::
+
+           \omega_{rC + c} = \lambda_{\mathrm{SF}, rc}^2
+           = \frac{1}{2} \left( \sum_{b=0}^{B} |w_b^{(rc)}| \right)^2,
+
+       where :math:`w_B^{(rc)}` is the identity coefficient (below eq. (24)). The
+       sum is over a row of ``inner_qrom_coefficients``.
+
+    2. The tail term :math:`j`, at :math:`x_o = RC + j`, has the squared
+       normalisations of eqs. (31), (B7) and (B8), summed over both spins:
+
+       .. math::
+
+           \omega_{RC + j} = \sum_{\sigma \in \{0, 1\}} \lambda_{G^\sigma, j}^2
+           = 2 |\varepsilon_j|,
+
+       where :math:`G` is :math:`D_1` or :math:`Q_1` and :math:`\varepsilon_j` is
+       the :math:`j`-th eigenvalue of :math:`h^{(1)'}`. The spin is not part of
+       :math:`x_o`, but is set by a separate qubit in :math:`|+\rangle`
+       ([Low2025]_, appendix B3).
+
+    The weights add up to :math:`2 \Lambda` (eq. (B9)), with :math:`\Lambda` the
+    normalisation of eq. (33). They are all non-negative. :math:`w_b^{(rc)}` are the
+    `weight_vectors` and :math:`h^{(1)'}` is the ``sos_one_body`` matrix.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors whose weights need
+        to be encoded into alias sampling words.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        An array of non-negative weights of shape ``(R * C + N,)``, indexed
+        ``[outer_index]``, with the SF terms first.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    # Step 1: row x_o = rC + c of the inner coefficients is SF term (r, c).
+    sf_norms = np.abs(inner_qrom_coefficients(dfthc_hamiltonian)).sum(axis=1)
+    sf_weights = 0.5 * sf_norms**2
+
+    # Step 2: one weight per eigenvalue, covering both spins.
+    eigenvalues, _ = _tail_eigendecomposition(dfthc_hamiltonian)
+    tail_weights = 2 * np.abs(eigenvalues)
+
+    # The SF terms come first, then the tail terms at x_o = RC + j (p. 31).
+    return np.concatenate([sf_weights, tail_weights])
+
+
 def quantise_angles(
     radian_angles: ArrayLike, num_bits: int, *, rng: np.random.Generator | None = None
 ) -> NDArray[np.int64]:
