@@ -76,7 +76,7 @@ K_2 = K_5 = 4
 S = 7
 N_SMALL, R_SMALL, B_SMALL, C_SMALL, B_ROT_SMALL = 4, 3, 2, 2, 6
 B_K1_SMALL = B_K2_SMALL = 3
-K_2_SMALL = 1
+K_1_SMALL = K_2_SMALL = 1
 
 RESOLUTION = 4 * np.pi / 2**N_SMALL  # The angle of the least significant bit.
 
@@ -198,13 +198,81 @@ class TestOuterPrepareDFTHC:
         log_block_size_adjoint=K_5,
     )
 
-    def test_decomposition(self):
-        assert_valid_bloq_decomposition(self.prep)
+    # Distinct (alt, keep) pairs, indexed [outer_index], so that misplaced pairs are
+    # detected.
+    outer_data = tuple(
+        (R_SMALL * C_SMALL + N_SMALL - 1 - x, x % 2**B_K1_SMALL)
+        for x in range(R_SMALL * C_SMALL + N_SMALL)
+    )
+    prep_with_data = OuterPrepareDFTHC(
+        num_orbitals=N_SMALL,
+        num_ranks=R_SMALL,
+        num_copies=C_SMALL,
+        num_bits_keep=B_K1_SMALL,
+        num_bits_phase_grad=B_ROT,
+        num_bits_amp_rotations=S,
+        log_block_size=K_1_SMALL,
+        log_block_size_adjoint=K_1_SMALL,
+        outer_data=outer_data,
+    )
 
-    def test_bloq_counts(self):
+    @pytest.mark.parametrize(
+        "prep", [prep, prep_with_data], ids=["placeholder_data", "outer_data"]
+    )
+    def test_decomposition(self, prep: OuterPrepareDFTHC):
+        assert_valid_bloq_decomposition(prep)
+
+    @pytest.mark.parametrize(
+        "prep", [prep, prep_with_data], ids=["placeholder_data", "outer_data"]
+    )
+    def test_bloq_counts(self, prep: OuterPrepareDFTHC):
         assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
+            prep, generalizer=[ignore_split_join, ignore_alloc_free]
         )
+
+    def test_loads_outer_data(self):
+        cbloq = self.prep_with_data.qroam.decompose_bloq()
+        names = [reg.name for reg in cbloq.signature.rights()]
+        for outer_index, (alt, keep) in enumerate(self.outer_data):
+            loaded = dict(
+                zip(names, cbloq.call_classically(selection=outer_index), strict=True)
+            )
+            assert loaded["target0_"] == alt
+            assert loaded["target1_"] == keep
+
+    def test_data_keeps_register_widths(self):
+        # All-zero data fits in 1 bit, but the registers keep their widths.
+        zero_data = ((0, 0),) * (R_SMALL * C_SMALL + N_SMALL)
+        with_zeros = attrs.evolve(self.prep_with_data, outer_data=zero_data)
+        without_data = attrs.evolve(self.prep_with_data, outer_data=None)
+        assert with_zeros.signature == without_data.signature
+
+    @pytest.mark.parametrize(
+        ("data", "error_msg"),
+        [
+            (((0, 0),) * (R_SMALL * C_SMALL + N_SMALL - 1), "entries indexed"),
+            (
+                ((R_SMALL * C_SMALL + N_SMALL, 0),) * (R_SMALL * C_SMALL + N_SMALL),
+                "alt values must be in",
+            ),
+            (((-1, 0),) * (R_SMALL * C_SMALL + N_SMALL), "alt values must be in"),
+            (
+                ((0, 2**B_K1_SMALL),) * (R_SMALL * C_SMALL + N_SMALL),
+                "keep values must fit in",
+            ),
+            (((0, -1),) * (R_SMALL * C_SMALL + N_SMALL), "keep values must fit in"),
+        ],
+        ids=[
+            "too_few_entries",
+            "alt_too_large",
+            "negative_alt",
+            "keep_too_wide",
+            "negative_keep",
+        ],
+    )
+    def test_invalid_outer_data(self, data: tuple, error_msg: str):
+        with pytest.raises(ValueError, match=error_msg):
+            attrs.evolve(self.prep_with_data, outer_data=data)
 
 
 class TestInnerPrepareDFTHC:
