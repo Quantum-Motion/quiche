@@ -44,17 +44,21 @@ from quiche.core.electronic import DFTHCHamiltonian
 from quiche.resources.bloqs.dfthc.encodings import (
     InnerData,
     InnerSignData,
+    OuterData,
     RotationData,
     TailData,
     as_inner_data,
     as_inner_sign_data,
+    as_outer_data,
     as_rotation_data,
     as_tail_data,
     encode_inner_data,
+    encode_outer_data,
     encode_rotation_data,
     encode_tail_data,
     inner_qrom_coefficients,
     inner_qrom_signs,
+    outer_qrom_weights,
     rotation_qrom_angles,
     tail_qrom_angles,
 )
@@ -400,6 +404,11 @@ class DFTHCBlockEncoding(BlockEncoding):
     num_controls : int, optional
         Number of control qubits (default = 0).
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+        :meth:`from_dfthc_hamiltonian` always sets it.
     inner_data : tuple[tuple[int, ...], ...] | None, optional
         Alias sampling words loaded by the inner QROAM for the SF terms, indexed
         ``[outer_index][inner_index]``, as packed by ``encode_inner_data``. If None
@@ -488,6 +497,9 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     num_controls: int = 0
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
     inner_data: InnerData | None = attrs.field(
         default=None, repr=False, converter=as_inner_data
     )
@@ -570,10 +582,11 @@ class DFTHCBlockEncoding(BlockEncoding):
 
         Notes
         -----
-        The Givens rotation words computed from `hamiltonian` are always loaded
-        into the rotation QROM, and those of the one body eigenvectors with their
-        `G_1` bits into the tail QROM. The alias sampling words of the SF terms are
-        loaded into the inner QROAM, and their sign bits are applied by its
+        The alias sampling data of the outer indices computed from `hamiltonian` is
+        always loaded into the outer QROAM. The Givens rotation words are always
+        loaded into the rotation QROM, and those of the one body eigenvectors with
+        their `G_1` bits into the tail QROM. The alias sampling words of the SF terms
+        are loaded into the inner QROAM, and their sign bits are applied by its
         erasure. To use placeholder data instead, call the constructor directly.
 
         References
@@ -597,6 +610,9 @@ class DFTHCBlockEncoding(BlockEncoding):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
+            outer_data=encode_outer_data(
+                outer_qrom_weights(hamiltonian), num_bits_keep_outer, rng=rng
+            ),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),
@@ -716,6 +732,7 @@ class DFTHCBlockEncoding(BlockEncoding):
             num_bits_amp_rotations=self.num_bits_amp_rotations,
             log_block_size=self.log_block_size_outer,
             log_block_size_adjoint=self.log_block_size_outer_adjoint,
+            outer_data=self.outer_data,
         )
 
     @property
@@ -834,6 +851,11 @@ class DFTHCWalkOperator(Bloq):
     num_controls : int, optional
         Number of control qubits (default = 0).
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+        :meth:`from_dfthc_hamiltonian` always sets it.
     inner_data : tuple[tuple[int, ...], ...] | None, optional
         Alias sampling words loaded by the inner QROAM for the SF terms, indexed
         ``[outer_index][inner_index]``, as packed by ``encode_inner_data``. If None
@@ -903,6 +925,9 @@ class DFTHCWalkOperator(Bloq):
 
     num_controls: int = 0
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
     inner_data: InnerData | None = attrs.field(
         default=None, repr=False, converter=as_inner_data
     )
@@ -977,10 +1002,11 @@ class DFTHCWalkOperator(Bloq):
 
         Notes
         -----
-        The Givens rotation words computed from `hamiltonian` are always loaded
-        into the rotation QROM, and those of the one body eigenvectors with their
-        `G_1` bits into the tail QROM. The alias sampling words of the SF terms are
-        loaded into the inner QROAM, and their sign bits are applied by its
+        The alias sampling data of the outer indices computed from `hamiltonian` is
+        always loaded into the outer QROAM. The Givens rotation words are always
+        loaded into the rotation QROM, and those of the one body eigenvectors with
+        their `G_1` bits into the tail QROM. The alias sampling words of the SF terms
+        are loaded into the inner QROAM, and their sign bits are applied by its
         erasure. To use placeholder data instead, call the constructor directly.
 
         References
@@ -1004,6 +1030,9 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
+            outer_data=encode_outer_data(
+                outer_qrom_weights(hamiltonian), num_bits_keep_outer, rng=rng
+            ),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),
@@ -1048,6 +1077,7 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer=self.log_block_size_outer,
             log_block_size_outer_adjoint=self.log_block_size_outer_adjoint,
             num_controls=0,
+            outer_data=self.outer_data,
             inner_data=self.inner_data,
             sign_data=self.sign_data,
             rotation_data=self.rotation_data,
