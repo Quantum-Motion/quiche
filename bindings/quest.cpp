@@ -479,7 +479,7 @@ void init_quest_bindings(nb::module_ &m) {
 
     // KrausMap
     nb::class_<CheckedResource<KrausMap>>(quest, "KrausMap")
-        .def(nb::new_(checked(&createKrausMap)))
+        .def(nb::new_(checked(&createKrausMap)), "num_qubits"_a, "num_operators"_a)
         .def(nb::new_(checked(&createInlineKrausMap)))
         .def("destroy", &CheckedResource<KrausMap>::destroy)
         .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)))
@@ -487,7 +487,7 @@ void init_quest_bindings(nb::module_ &m) {
 
     // SuperOp
     nb::class_<CheckedResource<SuperOp>>(quest, "SuperOp")
-        .def(nb::new_(checked(&createSuperOp)))
+        .def(nb::new_(checked(&createSuperOp)), "num_qubits"_a)
         .def(nb::new_(checked(&createInlineSuperOp)))
         .def("destroy", &CheckedResource<SuperOp>::destroy)
         .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)))
