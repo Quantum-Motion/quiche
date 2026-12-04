@@ -622,9 +622,7 @@ class DFTHCBlockEncoding(BlockEncoding):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
-            outer_data=encode_outer_data(
-                outer_weights, num_bits_keep_outer, rng=rng
-            ),
+            outer_data=encode_outer_data(outer_weights, num_bits_keep_outer, rng=rng),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),
@@ -1064,9 +1062,7 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
-            outer_data=encode_outer_data(
-                outer_weights, num_bits_keep_outer, rng=rng
-            ),
+            outer_data=encode_outer_data(outer_weights, num_bits_keep_outer, rng=rng),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),

@@ -36,6 +36,7 @@ from qualtran.testing import (
 )
 
 from quiche.core.electronic import DFTHCHamiltonian
+from quiche.io import dfthc_db
 from quiche.resources.bloqs.dfthc import (
     DFTHCBlockEncoding,
     DFTHCInnerBlockEncoding,
@@ -788,10 +789,11 @@ class TestDFTHCBlockEncoding:
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
             "outer_data": None,
-            "inner_data": None,
-            "sign_data": None,
             "rotation_data": None,
             "tail_data": None,
+            "inner_data": None,
+            "sign_data": None,
+            "normalisation_factor": None,
         }
         assert attrs.evolve(self.block_encoding, **no_data) == attrs.evolve(
             block_encoding_from_fh, **no_data
@@ -808,6 +810,7 @@ class TestDFTHCBlockEncoding:
             atol=1 / ((R * C + N) * 2**B_K1),
         )
         assert block_encoding_from_fh.outer_prep.outer_data == outer_data
+        assert block_encoding_from_fh.alpha == 0.5 * weights.sum()
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = block_encoding_from_fh.inner.inner_prep.qroam
@@ -844,6 +847,32 @@ class TestDFTHCBlockEncoding:
         np.testing.assert_array_equal(g_1, negative)
         tail_qrom = block_encoding_from_fh.inner.inner_prep.tail_qrom
         assert tail_qrom.tail_data == block_encoding_from_fh.tail_data
+
+    @pytest.mark.parametrize(
+        ("job_id", "normalisation"),
+        [(1, 31.27035140991211), (2, 40.79718780517578)],
+    )
+    def test_alpha(
+        self, path_to_dfthc_input_data: str, job_id: int, normalisation: float
+    ):
+        block_encoding = DFTHCBlockEncoding.from_dfthc_hamiltonian(
+            hamiltonian=dfthc_db.read(path_to_dfthc_input_data, job_id),
+            num_bits_keep_inner=B_K2,
+            num_bits_keep_outer=B_K1,
+            num_bits_phase_grad=B_ROT,
+            num_bits_amp_rotations=S,
+            log_block_size_inner=K_2,
+            log_block_size_inner_adjoint=K_4,
+            log_block_size_outer=K_1,
+            log_block_size_outer_adjoint=K_5,
+        )
+        # alpha is the normalisation Lambda of eq. (33), stored in the database.
+        np.testing.assert_allclose(block_encoding.alpha, normalisation, rtol=1e-6)
+
+    def test_alpha_without_normalisation_factor(self):
+        # As before, without a Hamiltonian there is no normalisation factor.
+        with pytest.raises(NotImplementedError):
+            _ = self.block_encoding.alpha
 
 
 class TestDFTHCWalkOperator:
@@ -893,10 +922,11 @@ class TestDFTHCWalkOperator:
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
             "outer_data": None,
-            "inner_data": None,
-            "sign_data": None,
             "rotation_data": None,
             "tail_data": None,
+            "inner_data": None,
+            "sign_data": None,
+            "normalisation_factor": None,
         }
         assert attrs.evolve(self.walk, **no_data) == attrs.evolve(
             walk_from_fh, **no_data
@@ -913,6 +943,7 @@ class TestDFTHCWalkOperator:
             atol=1 / ((R * C + N) * 2**B_K1),
         )
         assert walk_from_fh.block_encoding.outer_prep.outer_data == outer_data
+        assert walk_from_fh.block_encoding.alpha == 0.5 * weights.sum()
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = walk_from_fh.block_encoding.inner.inner_prep.qroam
