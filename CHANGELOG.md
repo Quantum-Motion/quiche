@@ -29,6 +29,9 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added a `tail_data` field to the DFTHC bloqs to load this data into `InnerQROMTail`, set by `from_dfthc_hamiltonian`.
 - Added `QuregLayout` class describing qubit registers used by a QuEST routine.
 - Added `QuESTRoutine` class for specifying and executing QuEST circuits.
+- Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
+- Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
+- Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
 
 ### Changed
 - Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
@@ -56,6 +59,7 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
+- Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
 
 ### Deprecated
 
@@ -63,6 +67,8 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed `Trotterisation.get_coeffs_indices()` (use `trotter_coeffs` and `trotter_indices` instead).
 - Removed `SimulationRoutine` (use `QuESTRoutine` instead for building and executing QuEST circuits).
 - Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
+- Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
+- Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
 
 ### Fixed
 - Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.

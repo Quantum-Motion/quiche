@@ -12,19 +12,19 @@ with QuEST. Sections build on each other, so we recommend reading them in order.
 
 | File | Topic | What it covers |
 | --- | --- | --- |
-| [01_load_dataset.py](01_load_dataset.py) | Loading data | Reading a `.fcidump` file into a `SecondQuantisedHamiltonian` with `quiche.io.fcidump`, and a Hamlib `.hdf5` dataset into a `PauliSum` with `quiche.io.hamlib`. |
+| [01_loading_hamiltonians.py](01_loading_hamiltonians.py) | Loading Hamiltonians | Reading a `.fcidump` file into a `SecondQuantisedHamiltonian` with `quiche.io.fcidump`, and a Hamlib `.hdf5` dataset into a `PauliSum` with `quiche.io.hamlib`. |
 | [02_pauli_operators.py](02_pauli_operators.py) | Pauli operators | The `Pauli`, `PauliWord` and `PauliSum` classes: building operators, converting them to and from dense and sparse strings, converting them to matrices, the 1-norm, and splitting off the identity term. |
-| [03_fermion_to_qubit.py](03_fermion_to_qubit.py) | Fermion-to-qubit mappings | The Jordan-Wigner, Bravyi-Kitaev and Parity mappings in `quiche.chemistry`, Hartree-Fock states, and mapping a second-quantised Hamiltonian to a qubit Hamiltonian with `to_qubit_hamiltonian`. |
+| [03_fermion_to_qubit_mappings.py](03_fermion_to_qubit_mappings.py) | Fermion-to-qubit mappings | The Jordan-Wigner, Bravyi-Kitaev and Parity mappings in `quiche.chemistry`, Hartree-Fock states, and mapping a second-quantised Hamiltonian to a qubit Hamiltonian with `to_qubit_hamiltonian`. |
 | [04_resource_estimation.py](04_resource_estimation.py) | Resource estimation | The full `QPESpec` → Qualtran pipeline. Compares Trotterisation, QDRIFT and qubitisation on logical metrics (qubits, Toffoli and T counts) and physical surface code metrics, as the system size and the error budget change. |
-| [05_simulation.py](05_simulation.py) | QuEST simulation | Runs the same `QPESpec` calculations as state-vector simulations in QuEST. Compares textbook and Kitaev QPE with each simulation method on H<sub>2</sub> for energy error, number of simulated qubits, memory and runtime. |
-| [06_resource_estimation_using_dfthc.py](06_resource_estimation_using_dfthc.py) | DFTHC resource estimation | The DFTHC block encoding with spectral amplification of [Low et al. (2025)](https://doi.org/10.1103/pb2g-j9cw) for FeMoco-54: building a `DFTHCWalkOperator` from a `DFTHCHamiltonian`, the Toffoli cost of each subroutine, tuning the QROAM block sizes, and the total Toffoli count and surface code cost of phase estimation. |
+| [05_statevector_simulation.py](05_statevector_simulation.py) | State-vector simulation | Runs the same `QPESpec` calculations as state-vector simulations in QuEST. Compares textbook and Kitaev QPE with each simulation method on H<sub>2</sub> for energy error, number of simulated qubits and memory. |
+| [06_dfthc_resource_estimation.py](06_dfthc_resource_estimation.py) | DFTHC resource estimation | The DFTHC block encoding with spectral amplification of [Low et al. (2025)](https://doi.org/10.1103/pb2g-j9cw) for FeMoco-54: building a `DFTHCWalkOperator` from a `DFTHCHamiltonian`, the Toffoli cost of each subroutine, tuning the QROAM block sizes, and the total Toffoli count and surface code cost of phase estimation. |
 
 ## Supporting files
 
 - [random_hamiltonian.py](random_hamiltonian.py): helpers that generate random
   second-quantised Hamiltonians with real-valued spatial orbitals
   (`generate_random_one_body_integrals`, `generate_random_two_body_integrals`,
-  `generate_random_sq_hamiltonian`). Tutorials 03–05 use them to build systems of any
+  `generate_random_sq_hamiltonian`). Tutorials 03 and 04 use them to build systems of any
   size from a NumPy random number generator (`np.random.Generator`). These Hamiltonians
   are not real molecules.
 
@@ -53,6 +53,3 @@ so they can be opened as notebooks or run as plain scripts.
    cd python/examples
    jupyter lab
    ```
-
-Tutorial 05 runs full state-vector simulations and takes a few minutes. Tutorial 06 takes
-about two minutes, mostly for the QROAM block size scan.
