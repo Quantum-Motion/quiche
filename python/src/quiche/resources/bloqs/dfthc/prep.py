@@ -279,9 +279,21 @@ class OuterPrepareDFTHC(Bloq):
     @property
     def qroam(self) -> QROAMClean:
         """QROAM loading the alias sampling data."""
-        return QROAMClean.build_from_bitsize(
-            (self.num_outer,),
-            (self.num_bits_outer, self.num_bits_keep),
+        if self.outer_data is None:
+            return QROAMClean.build_from_bitsize(
+                (self.num_outer,),
+                (self.num_bits_outer, self.num_bits_keep),
+                log_block_sizes=(self.log_block_size,),
+            )
+
+        # `outer_data` holds one (alt, keep) pair per outer index, but QROAMClean
+        # takes one array per target register, so split the pairs into two arrays.
+        alt, keep = zip(*self.outer_data, strict=True)
+        # Without explicit `target_bitsizes`, the registers shrink to fit the data.
+        return QROAMClean.build_from_data(
+            alt,
+            keep,
+            target_bitsizes=(self.num_bits_outer, self.num_bits_keep),
             log_block_sizes=(self.log_block_size,),
         )
 
