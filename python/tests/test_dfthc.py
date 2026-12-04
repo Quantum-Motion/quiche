@@ -51,6 +51,7 @@ from quiche.resources.bloqs.dfthc.encodings import (
     givens_angles,
     inner_qrom_coefficients,
     inner_qrom_signs,
+    outer_qrom_weights,
     pack_integers,
     quantise_angles,
     rotation_qrom_angles,
@@ -988,6 +989,40 @@ class TestInnerQROMCoefficients:
         np.testing.assert_allclose(actual, expected)
 
         np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
+
+
+class TestOuterQROMWeights:
+    """Tests for the outer index weights alias sampled by the outer QROAM."""
+
+    def test_sf_weights(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        rng = np.random.default_rng(2)
+        hamiltonian = dummy_dfthc_hamiltonian.model_copy(
+            update={
+                "weight_vectors": rng.normal(size=(R, B, C)),
+                "identity_weights": rng.normal(size=(R, C)),
+            }
+        )
+        weights = outer_qrom_weights(hamiltonian)
+
+        assert weights.shape == (R * C + N,)
+        # 1/2 (|w_B| + sum_b |w_b|)^2 for each factor (r, c), eq. (32), with the
+        # identity coefficient w_B = alpha + sum_b w_b.
+        w = hamiltonian.weight_vectors
+        identity = hamiltonian.identity_weights + w.sum(axis=1)
+        expected = 0.5 * (np.abs(identity) + np.abs(w).sum(axis=1)) ** 2
+        # Flattening (R, C) puts factor (r, c) at x_o = r * C + c.
+        np.testing.assert_allclose(weights[: R * C], expected.reshape(R * C))
+
+    def test_tail_weights(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        tail_weights = outer_qrom_weights(dummy_dfthc_hamiltonian)[R * C :]
+        _, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
+        eigenvalues = np.linalg.eigvalsh(dummy_dfthc_hamiltonian.sos_one_body())
+
+        # Each tail weight is 2 |epsilon_j|, eqs. (B7) and (B8). Giving it the sign
+        # of its G_1 bit in the tail data recovers the eigenvalues in descending
+        # order, so the outer weights and the tail data agree.
+        signs = np.where(negative, -1, 1)
+        np.testing.assert_allclose(signs * tail_weights / 2, eigenvalues[::-1])
 
 
 class TestEncodeInnerData:
