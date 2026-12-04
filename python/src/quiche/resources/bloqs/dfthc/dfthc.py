@@ -590,11 +590,11 @@ class DFTHCBlockEncoding(BlockEncoding):
         Notes
         -----
         The alias sampling data of the outer indices computed from `hamiltonian` is
-        always loaded into the outer QROAM. The alias sampling words of the SF terms
-        are loaded into the inner QROAM, and their sign bits are applied by its
-        erasure. The Givens rotation words are always loaded into the rotation QROM,
-        and those of the one body eigenvectors with their `G_1` bits into the tail
-        QROM. To use placeholder data instead, call the constructor directly.
+        always loaded into the outer QROAM, and that of the SF terms into the inner
+        QROAM, whose erasure applies their sign bits. The Givens rotation words of
+        the one body eigenvectors are always loaded with their `G_1` bits into the
+        tail QROM, and those of the SF terms into the rotation QROM. To use
+        placeholder data instead, call the constructor directly.
 
         The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
         outer weights (eq. (B9)).
@@ -1039,11 +1039,11 @@ class DFTHCWalkOperator(Bloq):
         Notes
         -----
         The alias sampling data of the outer indices computed from `hamiltonian` is
-        always loaded into the outer QROAM. The alias sampling words of the SF terms
-        are loaded into the inner QROAM, and their sign bits are applied by its
-        erasure. The Givens rotation words are always loaded into the rotation QROM,
-        and those of the one body eigenvectors with their `G_1` bits into the tail
-        QROM. To use placeholder data instead, call the constructor directly.
+        always loaded into the outer QROAM, and that of the SF terms into the inner
+        QROAM, whose erasure applies their sign bits. The Givens rotation words of
+        the one body eigenvectors are always loaded with their `G_1` bits into the
+        tail QROM, and those of the SF terms into the rotation QROM. To use
+        placeholder data instead, call the constructor directly.
 
         The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
         outer weights (eq. (B9)).
