@@ -47,8 +47,8 @@ from quiche.resources.bloqs.dfthc import (
     SelectDFTHC,
 )
 from quiche.resources.bloqs.dfthc.encodings import (
-    encode_outer_data,
     encode_inner_data,
+    encode_outer_data,
     givens_angles,
     inner_qrom_coefficients,
     inner_qrom_signs,
