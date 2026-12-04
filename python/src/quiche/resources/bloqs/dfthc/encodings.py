@@ -163,9 +163,9 @@ def outer_qrom_weights(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float6
            = 2 |\varepsilon_j|,
 
        where :math:`G` is :math:`D_1` or :math:`Q_1` and :math:`\varepsilon_j` is
-       the :math:`j`-th eigenvalue of :math:`h^{(1)'}`. The spin is not part of
-       :math:`x_o`, but is set by a separate qubit in :math:`|+\rangle`
-       ([Low2025]_, appendix B3).
+       the :math:`j`-th eigenvalue of :math:`h^{(1)'}` in descending order. 
+       The spin is not part of :math:`x_o`, but is set by a separate qubit in
+       :math:`|+\rangle` ([Low2025]_, appendix B3).
 
     The weights add up to :math:`2 \Lambda` (eq. (B9)), with :math:`\Lambda` the
     normalisation of eq. (33). They are all non-negative. :math:`w_b^{(rc)}` are the
