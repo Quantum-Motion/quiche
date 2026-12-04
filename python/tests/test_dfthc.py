@@ -874,6 +874,13 @@ class TestDFTHCBlockEncoding:
         with pytest.raises(ValueError, match="`normalisation_factor` is not set"):
             _ = self.block_encoding.alpha
 
+    @pytest.mark.parametrize(
+        "normalisation_factor", [0.0, -1.0, np.nan], ids=["zero", "negative", "nan"]
+    )
+    def test_invalid_normalisation_factor(self, normalisation_factor: float):
+        with pytest.raises(ValueError, match="must be positive"):
+            attrs.evolve(self.block_encoding, normalisation_factor=normalisation_factor)
+
 
 class TestDFTHCWalkOperator:
     """Tests for the DFTHC walk operator."""
