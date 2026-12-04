@@ -870,8 +870,8 @@ class TestDFTHCBlockEncoding:
         np.testing.assert_allclose(block_encoding.alpha, normalisation, rtol=1e-6)
 
     def test_alpha_without_normalisation_factor(self):
-        # As before, without a Hamiltonian there is no normalisation factor.
-        with pytest.raises(NotImplementedError):
+        # Without a Hamiltonian there is no normalisation factor.
+        with pytest.raises(ValueError, match="`normalisation_factor` is not set"):
             _ = self.block_encoding.alpha
 
 
