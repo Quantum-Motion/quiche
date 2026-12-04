@@ -432,6 +432,11 @@ class DFTHCBlockEncoding(BlockEncoding):
         used, which is sufficient for Toffoli resource estimation.
         :meth:`from_dfthc_hamiltonian` always sets it.
 
+    normalisation_factor : float | None, optional
+        Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
+        `alpha`. If None (default), `alpha` is not implemented.
+        :meth:`from_dfthc_hamiltonian` always sets it.
+
     Registers
     ---------
     ctrl : QAny, optional
@@ -513,6 +518,8 @@ class DFTHCBlockEncoding(BlockEncoding):
         default=None, repr=False, converter=as_tail_data
     )
 
+    normalisation_factor: float | None = None
+
     def __attrs_post_init__(self) -> None:
         """Validate inputs."""
         if self.num_bits_amp_rotations > self.num_bits_phase_grad:
@@ -537,7 +544,7 @@ class DFTHCBlockEncoding(BlockEncoding):
         num_controls: int = 0,
         rng: np.random.Generator | None = None,
     ) -> Self:
-        """
+        r"""
         DFTHC Hamiltonian block encoding, starting from DFTHCHamiltonian parameters.
 
         Parameters
@@ -589,13 +596,18 @@ class DFTHCBlockEncoding(BlockEncoding):
         are loaded into the inner QROAM, and their sign bits are applied by its
         erasure. To use placeholder data instead, call the constructor directly.
 
+        The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
+        outer weights (eq. (B9)).
+
         References
         ----------
         .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
            by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
            p. 041016, Oct. 2025.
         """
+        outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
+
         return cls(
             num_orbitals=hamiltonian.num_orbitals,
             num_ranks=hamiltonian.num_ranks,
@@ -611,7 +623,7 @@ class DFTHCBlockEncoding(BlockEncoding):
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
             outer_data=encode_outer_data(
-                outer_qrom_weights(hamiltonian), num_bits_keep_outer, rng=rng
+                outer_weights, num_bits_keep_outer, rng=rng
             ),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
@@ -623,6 +635,7 @@ class DFTHCBlockEncoding(BlockEncoding):
             tail_data=encode_tail_data(
                 tail_angles, tail_negative, num_bits_phase_grad, rng=rng
             ),
+            normalisation_factor=0.5 * float(outer_weights.sum()),
         )
 
     @property
@@ -707,8 +720,17 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     @property
     def alpha(self) -> float:
-        """Normalisation factor of the block encoding."""
-        raise NotImplementedError
+        r"""
+        Normalisation factor of the block encoding, :math:`\Lambda` in [Low2025]_.
+
+        The bloq block encodes :math:`H_{SA} / \Lambda - 1` (eq. (10)), so it is a
+        block encoding of :math:`H_{SA} - \Lambda I` with normalisation factor
+        :math:`\Lambda` (eq. (33)). If no data is used, this raises
+        ``NotImplementedError``.
+        """
+        if self.normalisation_factor is None:
+            raise NotImplementedError
+        return self.normalisation_factor
 
     @property
     def epsilon(self) -> float:
@@ -812,7 +834,7 @@ class DFTHCBlockEncoding(BlockEncoding):
 
 @attrs.frozen
 class DFTHCWalkOperator(Bloq):
-    """
+    r"""
     Qubitisation walk operator for the DFTHC block encoding.
 
     Parameters
@@ -879,6 +901,11 @@ class DFTHCWalkOperator(Bloq):
         used, which is sufficient for Toffoli resource estimation.
         :meth:`from_dfthc_hamiltonian` always sets it.
 
+    normalisation_factor : float | None, optional
+        Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
+        `alpha`. If None (default), `alpha` is not implemented.
+        :meth:`from_dfthc_hamiltonian` always sets it.
+
     Registers
     ---------
     `block_encoding`'s registers, preceded by `ctrl` if `num_controls` > 0.
@@ -941,6 +968,8 @@ class DFTHCWalkOperator(Bloq):
         default=None, repr=False, converter=as_tail_data
     )
 
+    normalisation_factor: float | None = None
+
     @classmethod
     def from_dfthc_hamiltonian(  # noqa: PLR0913
         cls,
@@ -957,7 +986,7 @@ class DFTHCWalkOperator(Bloq):
         num_controls: int = 0,
         rng: np.random.Generator | None = None,
     ) -> Self:
-        """
+        r"""
         DFTHC Hamiltonian walk operator, starting from DFTHCHamiltonian parameters.
 
         Parameters
@@ -1009,13 +1038,18 @@ class DFTHCWalkOperator(Bloq):
         are loaded into the inner QROAM, and their sign bits are applied by its
         erasure. To use placeholder data instead, call the constructor directly.
 
+        The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
+        outer weights (eq. (B9)).
+
         References
         ----------
         .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
            by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
            p. 041016, Oct. 2025.
         """
+        outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
+
         return cls(
             num_orbitals=hamiltonian.num_orbitals,
             num_ranks=hamiltonian.num_ranks,
@@ -1031,7 +1065,7 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
             outer_data=encode_outer_data(
-                outer_qrom_weights(hamiltonian), num_bits_keep_outer, rng=rng
+                outer_weights, num_bits_keep_outer, rng=rng
             ),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
@@ -1043,6 +1077,7 @@ class DFTHCWalkOperator(Bloq):
             tail_data=encode_tail_data(
                 tail_angles, tail_negative, num_bits_phase_grad, rng=rng
             ),
+            normalisation_factor=0.5 * float(outer_weights.sum()),
         )
 
     @property
@@ -1082,6 +1117,7 @@ class DFTHCWalkOperator(Bloq):
             sign_data=self.sign_data,
             rotation_data=self.rotation_data,
             tail_data=self.tail_data,
+            normalisation_factor=self.normalisation_factor,
         )
 
     @property
