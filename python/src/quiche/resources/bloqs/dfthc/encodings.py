@@ -33,11 +33,11 @@ InnerData = NewType("InnerData", tuple[tuple[int, ...], ...])
 InnerSignData = NewType("InnerSignData", tuple[tuple[int, ...], ...])
 """Sign bits of the SF coefficients, indexed ``[outer_index][inner_index]``."""
 
-RotationData = NewType("RotationData", tuple[tuple[int, ...], ...])
-"""Packed rotation words loaded by ``RotationQROM``, indexed ``[rank][inner_index]``."""
-
 TailData = NewType("TailData", tuple[tuple[int, int], ...])
 """``(rotations, G_1)`` pairs for ``InnerQROMTail``, indexed ``[outer_index - RC]``."""
+
+RotationData = NewType("RotationData", tuple[tuple[int, ...], ...])
+"""Packed rotation words loaded by ``RotationQROM``, indexed ``[rank][inner_index]``."""
 
 
 def _as_word_table(
@@ -74,15 +74,6 @@ def as_inner_sign_data(
     return InnerSignData(_as_word_table(value))
 
 
-def as_rotation_data(
-    value: Iterable[Iterable[SupportsIndex]] | None,
-) -> RotationData | None:
-    """Coerce packed rotation words to nested tuples of Python integers."""
-    if value is None:
-        return None
-    return RotationData(_as_word_table(value))
-
-
 def as_tail_data(
     value: Iterable[tuple[SupportsIndex, SupportsIndex]] | None,
 ) -> TailData | None:
@@ -90,6 +81,15 @@ def as_tail_data(
     if value is None:
         return None
     return TailData(tuple((index(word), index(g_1)) for word, g_1 in value))
+
+
+def as_rotation_data(
+    value: Iterable[Iterable[SupportsIndex]] | None,
+) -> RotationData | None:
+    """Coerce packed rotation words to nested tuples of Python integers."""
+    if value is None:
+        return None
+    return RotationData(_as_word_table(value))
 
 
 def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -132,115 +132,6 @@ def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
     suffix_norm[..., -1:] = next_[..., -1:]
 
     return np.arctan2(suffix_norm, current)
-
-
-def _tail_eigendecomposition(
-    dfthc_hamiltonian: DFTHCHamiltonian,
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    r"""
-    Diagonalise the sum-of-squares one body matrix in the order of the tail terms.
-
-    Calculate the eigenvalues and eigenvectors of the sum-of-squares one body
-    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
-    terms and negative ones the :math:`Q_1` terms, which are flagged by
-    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
-    come first.
-
-    Parameters
-    ----------
-    dfthc_hamiltonian : DFTHCHamiltonian
-        A QUICHE DFTHCHamiltonian object containing the factors.
-
-    Returns
-    -------
-    eigenvalues : NDArray[np.float64]
-        The eigenvalues :math:`\varepsilon_j` in descending order, of shape ``(N,)``.
-    eigenvectors : NDArray[np.float64]
-        The eigenvectors, of shape ``(N, N)``, with row :math:`j` the eigenvector of
-        :math:`\varepsilon_j`.
-
-    References
-    ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
-        Oct. 2025.
-    """
-    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
-
-    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
-    # first (eq. (B4)).
-    eigenvalues = eigenvalues[::-1]
-
-    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
-    # one vector per row.
-    eigenvectors = eigenvectors[:, ::-1].T
-
-    return eigenvalues, eigenvectors
-
-
-def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
-    """
-    Compute the Givens rotation angles loaded by ``RotationQROM``.
-
-    Applies :func:`givens_angles` to the ``unit_vectors`` of a DFTHC Hamiltonian,
-    giving the basis rotation angles for every unit vector :math:`u_b^{(r)}`
-    ([Low2025]_, appendix 5B).
-
-    Parameters
-    ----------
-    dfthc_hamiltonian : DFTHCHamiltonian
-        A QUICHE DFTHCHamiltonian object containing the factors that
-        need to be encoded into angles.
-
-    Returns
-    -------
-    NDArray[np.float64]
-        An array of rotation (Givens) angles in radians of shape ``(R, B, N-1)``.
-
-    References
-    ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
-        Oct. 2025.
-    """
-    return givens_angles(dfthc_hamiltonian.unit_vectors)
-
-
-def tail_qrom_angles(
-    dfthc_hamiltonian: DFTHCHamiltonian,
-) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
-    """
-    Compute the Givens rotation angles and `G_1` bits loaded by ``InnerQROMTail``.
-
-    Applies :func:`givens_angles` to the eigenvectors of the sum-of-squares one body
-    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
-    terms and negative ones the :math:`Q_1` terms, which are flagged by
-    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
-    come first.
-
-    Parameters
-    ----------
-    dfthc_hamiltonian : DFTHCHamiltonian
-        A QUICHE DFTHCHamiltonian object containing the one body term that
-        needs to be encoded into angles.
-
-    Returns
-    -------
-    radian_angles : NDArray[np.float64]
-        An array of rotation (Givens) angles in radians of shape ``(N, N-1)``.
-    negative : NDArray[np.bool_]
-        The `G_1` bit of each term, of shape ``(N,)``.
-
-    References
-    ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
-        Oct. 2025.
-    """
-    eigenvalues, eigenvectors = _tail_eigendecomposition(dfthc_hamiltonian)
-
-    # `G_1` = 1 flags Q_1 terms, which have negative eigenvalues.
-    return givens_angles(eigenvectors), eigenvalues < 0
 
 
 def outer_qrom_weights(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
@@ -404,6 +295,115 @@ def inner_qrom_signs(dfthc_hamiltonian: DFTHCHamiltonian) -> InnerSignData:
     """
     signs = inner_qrom_coefficients(dfthc_hamiltonian) < 0
     return InnerSignData(tuple(tuple(row) for row in signs.astype(int).tolist()))
+
+
+def _tail_eigendecomposition(
+    dfthc_hamiltonian: DFTHCHamiltonian,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    r"""
+    Diagonalise the sum-of-squares one body matrix in the order of the tail terms.
+
+    Calculate the eigenvalues and eigenvectors of the sum-of-squares one body
+    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
+    terms and negative ones the :math:`Q_1` terms, which are flagged by
+    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
+    come first.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors.
+
+    Returns
+    -------
+    eigenvalues : NDArray[np.float64]
+        The eigenvalues :math:`\varepsilon_j` in descending order, of shape ``(N,)``.
+    eigenvectors : NDArray[np.float64]
+        The eigenvectors, of shape ``(N, N)``, with row :math:`j` the eigenvector of
+        :math:`\varepsilon_j`.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
+
+    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
+    # first (eq. (B4)).
+    eigenvalues = eigenvalues[::-1]
+
+    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
+    # one vector per row.
+    eigenvectors = eigenvectors[:, ::-1].T
+
+    return eigenvalues, eigenvectors
+
+
+def tail_qrom_angles(
+    dfthc_hamiltonian: DFTHCHamiltonian,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
+    """
+    Compute the Givens rotation angles and `G_1` bits loaded by ``InnerQROMTail``.
+
+    Applies :func:`givens_angles` to the eigenvectors of the sum-of-squares one body
+    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
+    terms and negative ones the :math:`Q_1` terms, which are flagged by
+    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
+    come first.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the one body term that
+        needs to be encoded into angles.
+
+    Returns
+    -------
+    radian_angles : NDArray[np.float64]
+        An array of rotation (Givens) angles in radians of shape ``(N, N-1)``.
+    negative : NDArray[np.bool_]
+        The `G_1` bit of each term, of shape ``(N,)``.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    eigenvalues, eigenvectors = _tail_eigendecomposition(dfthc_hamiltonian)
+
+    # `G_1` = 1 flags Q_1 terms, which have negative eigenvalues.
+    return givens_angles(eigenvectors), eigenvalues < 0
+
+
+def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
+    """
+    Compute the Givens rotation angles loaded by ``RotationQROM``.
+
+    Applies :func:`givens_angles` to the ``unit_vectors`` of a DFTHC Hamiltonian,
+    giving the basis rotation angles for every unit vector :math:`u_b^{(r)}`
+    ([Low2025]_, appendix 5B).
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors that
+        need to be encoded into angles.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        An array of rotation (Givens) angles in radians of shape ``(R, B, N-1)``.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    return givens_angles(dfthc_hamiltonian.unit_vectors)
 
 
 def quantise_angles(
@@ -775,42 +775,6 @@ def encode_inner_data(
     return InnerData(tuple(words))
 
 
-def encode_rotation_data(
-    radian_angles: ArrayLike, num_bits: int, *, rng: np.random.Generator | None = None
-) -> RotationData:
-    """
-    Encode Givens rotation angles as the words loaded by the rotation QROM.
-
-    Takes an array-like object containing radian angles as floats and quantises the
-    angles to integers, before subsequently packing the last axis into binary words.
-    The words are returned as nested tuples of Python integers, as expected by
-    ``RotationQROM``.
-
-    Parameters
-    ----------
-    radian_angles : ArrayLike
-        An array-like object containing radian angles, as floats.
-    num_bits : int
-        Number of bits used to encode each angle.
-    rng : np.random.Generator, optional
-        Random number generator for unbiased rounding ([Low2025]_, appendix D).
-        If None (default), angles are rounded to the nearest integer.
-
-    Returns
-    -------
-    RotationData
-        Packed rotation words, indexed ``[rank][inner_index]``. Each word is a Python
-        ``int`` of ``(N - 1) * num_bits`` bits, with the first angle in the most
-        significant bits.
-    """
-    integers = quantise_angles(radian_angles, num_bits, rng=rng)
-    return RotationData(
-        tuple(
-            tuple(pack_integers(angles, num_bits) for angles in row) for row in integers
-        )
-    )
-
-
 def encode_tail_data(
     radian_angles: ArrayLike,
     negative: ArrayLike,
@@ -849,5 +813,41 @@ def encode_tail_data(
         tuple(
             (pack_integers(angles, num_bits), int(flag))
             for angles, flag in zip(integers, np.asarray(negative), strict=True)
+        )
+    )
+
+
+def encode_rotation_data(
+    radian_angles: ArrayLike, num_bits: int, *, rng: np.random.Generator | None = None
+) -> RotationData:
+    """
+    Encode Givens rotation angles as the words loaded by the rotation QROM.
+
+    Takes an array-like object containing radian angles as floats and quantises the
+    angles to integers, before subsequently packing the last axis into binary words.
+    The words are returned as nested tuples of Python integers, as expected by
+    ``RotationQROM``.
+
+    Parameters
+    ----------
+    radian_angles : ArrayLike
+        An array-like object containing radian angles, as floats.
+    num_bits : int
+        Number of bits used to encode each angle.
+    rng : np.random.Generator, optional
+        Random number generator for unbiased rounding ([Low2025]_, appendix D).
+        If None (default), angles are rounded to the nearest integer.
+
+    Returns
+    -------
+    RotationData
+        Packed rotation words, indexed ``[rank][inner_index]``. Each word is a Python
+        ``int`` of ``(N - 1) * num_bits`` bits, with the first angle in the most
+        significant bits.
+    """
+    integers = quantise_angles(radian_angles, num_bits, rng=rng)
+    return RotationData(
+        tuple(
+            tuple(pack_integers(angles, num_bits) for angles in row) for row in integers
         )
     )
