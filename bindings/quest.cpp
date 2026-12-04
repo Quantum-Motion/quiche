@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+#include <cmath>
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -480,7 +482,13 @@ void init_quest_bindings(nb::module_ &m) {
     // KrausMap
     nb::class_<CheckedResource<KrausMap>>(quest, "KrausMap")
         .def(nb::new_(checked(&createKrausMap)), "num_qubits"_a, "num_operators"_a)
-        .def(nb::new_(checked(&createInlineKrausMap)))
+        .def(nb::new_(checked([](vector<vector<vector<qcomp>>> matrices) {
+                 std::size_t dim = matrices.empty() ? 0 : matrices[0].size();
+                 int numQubits = dim == 0 ? 0 : static_cast<int>(std::floor(std::log2(dim)));
+                 int numOperators = static_cast<int>(matrices.size());
+                 return createInlineKrausMap(numQubits, numOperators, matrices); // validates
+             })),
+             "matrices"_a)
         .def("destroy", &CheckedResource<KrausMap>::destroy)
         .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)))
         .def("report", checked(&reportKrausMap));
@@ -488,7 +496,11 @@ void init_quest_bindings(nb::module_ &m) {
     // SuperOp
     nb::class_<CheckedResource<SuperOp>>(quest, "SuperOp")
         .def(nb::new_(checked(&createSuperOp)), "num_qubits"_a)
-        .def(nb::new_(checked(&createInlineSuperOp)))
+        .def(nb::new_(checked([](vector<vector<qcomp>> matrix) {
+                 int numQubits = matrix.empty() ? 0 : static_cast<int>(std::floor(std::log2(matrix.size()) / 2));
+                 return createInlineSuperOp(numQubits, matrix); // validates
+             })),
+             "matrix"_a)
         .def("destroy", &CheckedResource<SuperOp>::destroy)
         .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)))
         .def("report", checked(&reportSuperOp));
