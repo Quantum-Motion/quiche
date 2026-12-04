@@ -36,6 +36,9 @@ RotationData = NewType("RotationData", tuple[tuple[int, ...], ...])
 TailData = NewType("TailData", tuple[tuple[int, int], ...])
 """``(rotations, G_1)`` pairs for ``InnerQROMTail``, indexed ``[outer_index - RC]``."""
 
+OuterData = NewType("OuterData", tuple[tuple[int, int], ...])
+"""``(alt, keep)`` pairs for the outer ``QROAMClean``, indexed ``[outer_index]``."""
+
 
 def _as_word_table(
     value: Iterable[Iterable[SupportsIndex]],
@@ -78,6 +81,15 @@ def as_tail_data(
     if value is None:
         return None
     return TailData(tuple((index(word), index(g_1)) for word, g_1 in value))
+
+
+def as_outer_data(
+    value: Iterable[tuple[SupportsIndex, SupportsIndex]] | None,
+) -> OuterData | None:
+    """Coerce outer `alt` and `keep` values to tuples of Python integers."""
+    if value is None:
+        return None
+    return OuterData(tuple((index(alt), index(keep)) for alt, keep in value))
 
 
 def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
