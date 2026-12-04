@@ -102,6 +102,17 @@ def dummy_dfthc_hamiltonian() -> DFTHCHamiltonian:
     )
 
 
+def random_outer_data(
+    num_outer: int, num_bits_keep: int, seed: int = 0
+) -> tuple[tuple[int, int], ...]:
+    """Get random ``(alt, keep)`` pairs, indexed ``[outer_index]``."""
+    rng = random.Random(seed)  # noqa: S311 (not used for cryptography)
+    return tuple(
+        (rng.randrange(num_outer), rng.getrandbits(num_bits_keep))
+        for _ in range(num_outer)
+    )
+
+
 def random_inner_data(
     num_rc: int, num_inner: int, num_bits: int, seed: int = 0
 ) -> tuple[tuple[int, ...], ...]:
@@ -746,6 +757,7 @@ class TestDFTHCBlockEncoding:
         log_block_size_inner_adjoint=K_4,
         log_block_size_outer=K_1,
         log_block_size_outer_adjoint=K_5,
+        outer_data=random_outer_data(R * C + N, B_K1),
         inner_data=random_inner_data(R * C, B + 1, B.bit_length() + B_K2 + 1),
         sign_data=random_sign_data(R * C, B + 1),
         rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
@@ -775,14 +787,27 @@ class TestDFTHCBlockEncoding:
 
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
-            "rotation_data": None,
-            "tail_data": None,
+            "outer_data": None,
             "inner_data": None,
             "sign_data": None,
+            "rotation_data": None,
+            "tail_data": None,
         }
         assert attrs.evolve(self.block_encoding, **no_data) == attrs.evolve(
             block_encoding_from_fh, **no_data
         )
+
+        # Alias sampling with the outer data gives the outer weights.
+        outer_data = block_encoding_from_fh.outer_data
+        assert outer_data is not None
+        weights = outer_qrom_weights(dummy_dfthc_hamiltonian)
+        np.testing.assert_allclose(
+            sampled_probabilities(outer_data, B_K1),
+            weights / weights.sum(),
+            rtol=0,
+            atol=1 / ((R * C + N) * 2**B_K1),
+        )
+        assert block_encoding_from_fh.outer_prep.outer_data == outer_data
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = block_encoding_from_fh.inner.inner_prep.qroam
@@ -837,6 +862,7 @@ class TestDFTHCWalkOperator:
         log_block_size_inner_adjoint=K_4,
         log_block_size_outer=K_1,
         log_block_size_outer_adjoint=K_5,
+        outer_data=random_outer_data(R * C + N, B_K1),
         inner_data=random_inner_data(R * C, B + 1, B.bit_length() + B_K2 + 1),
         sign_data=random_sign_data(R * C, B + 1),
         rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
@@ -866,14 +892,27 @@ class TestDFTHCWalkOperator:
 
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
-            "rotation_data": None,
-            "tail_data": None,
+            "outer_data": None,
             "inner_data": None,
             "sign_data": None,
+            "rotation_data": None,
+            "tail_data": None,
         }
         assert attrs.evolve(self.walk, **no_data) == attrs.evolve(
             walk_from_fh, **no_data
         )
+
+        # Alias sampling with the outer data gives the outer weights.
+        outer_data = walk_from_fh.outer_data
+        assert outer_data is not None
+        weights = outer_qrom_weights(dummy_dfthc_hamiltonian)
+        np.testing.assert_allclose(
+            sampled_probabilities(outer_data, B_K1),
+            weights / weights.sum(),
+            rtol=0,
+            atol=1 / ((R * C + N) * 2**B_K1),
+        )
+        assert walk_from_fh.block_encoding.outer_prep.outer_data == outer_data
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = walk_from_fh.block_encoding.inner.inner_prep.qroam
