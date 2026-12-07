@@ -84,7 +84,7 @@ class _SingleAncillaQPE(Bloq):
     ---------
     system : QAny
         Qubits used for Hamiltonian simulation.
-    estimation_bit : CBit, Side.RIGHT
+    estimation_bit : CBit, RIGHT
         Measurement result of the phase estimation ancilla.
 
     Raises
@@ -238,7 +238,7 @@ class NaiveQPE(_SingleAncillaQPE):
     ---------
     system : QAny
         Qubits used for Hamiltonian simulation.
-    estimation_bit : CBit, Side.RIGHT
+    estimation_bit : CBit, RIGHT
         Measurement result of the phase estimation ancilla.
 
     Raises
@@ -305,7 +305,7 @@ class KitaevQPE(_SingleAncillaQPE):
     ---------
     system : QAny
         Qubits used for Hamiltonian simulation.
-    estimation_bit : CBit, Side.RIGHT
+    estimation_bit : CBit, RIGHT
         Measurement result of the phase estimation ancilla.
 
     Raises
@@ -376,7 +376,7 @@ class IterativeQPE(_SingleAncillaQPE):
     ---------
     system : QAny
         Qubits used for Hamiltonian simulation.
-    estimation_bit : CBit, Side.RIGHT
+    estimation_bit : CBit, RIGHT
         Measurement result of the phase estimation ancilla.
 
     Raises
@@ -425,10 +425,10 @@ class TextbookQPE(Bloq):
     ---------
     data : QAny
         Qubits representing the target system.
-    other_ancillas : QAny, Side.RIGHT
+    other_ancillas : QAny, RIGHT
         Additional ancillas entangled with the system. Only present if
         ``num_other_ancillas > 0``.
-    estimation_bits : CBit, Side.RIGHT
+    estimation_bits : CBit, RIGHT
         Measurement results of the phase estimation ancillas, with shape
         ``(num_qpe_ancillas,)``.
     """
