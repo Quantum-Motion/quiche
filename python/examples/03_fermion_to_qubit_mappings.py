@@ -52,7 +52,6 @@
 
 # %%
 from quiche.chemistry import (
-    HartreeFockState,
     get_bk_state,
     get_hf_state,
     get_jw_state,
@@ -73,7 +72,7 @@ num_spin_orbitals = n_orb * 2
 # The HF state is the occupation basis state.
 # `get_hf_state` gives you the HF ground state, in which the lowest energy
 # spin orbitals are occupied.
-hf_state = get_hf_state(num_spin_orbitals, num_electrons)
+hf_state = get_hf_state(num_electrons, num_spin_orbitals)
 bk_state = get_bk_state(hf_state)
 jw_state = get_jw_state(hf_state)
 parity_state = get_parity_state(hf_state)
@@ -83,23 +82,26 @@ print("JW state:", jw_state)
 print("Parity state:", parity_state)
 
 # %% [markdown]
-# One can define the Hartree-Fock state from the `HartreeFockState` class.
+# To use a basis state as the initial state of a phase estimation calculation, one can
+# define a `BitstringStateprep`.
 
 # %%
-# Define the HF state from the HartreeFockState class.
-hf_state = HartreeFockState.closed_shell(
+from quiche.algorithms import BitstringStateprep
+from quiche.chemistry import Mapping
+
+hf = BitstringStateprep.hartree_fock(
     num_electrons=num_electrons,
     num_spin_orbitals=num_spin_orbitals,
+    mapping=Mapping.BravyiKitaev,
 )
-print("HF state:", hf_state)
+print("HF state (BK):", hf.bitstring)
 
 # %% [markdown]
-# Furthermore, one can define the occupation basis state directly from the occupation
-# vector.
+# Furthermore, one can define the state directly from an occupation vector.
 
 # %%
-hf_state = HartreeFockState(occupation=(0, 1, 1, 0))
-print("HF state:", hf_state)
+state = BitstringStateprep.occupation((0, 1, 1, 0), Mapping.BravyiKitaev)
+print("State (BK):", state.bitstring)
 
 # %% [markdown]
 # ## 3.2. Mapping the second-quantised Hamiltonian into a qubit Hamiltonian
@@ -119,7 +121,7 @@ from random_hamiltonian import (
     generate_random_two_body_integrals,
 )
 
-from quiche.core import Mapping, SecondQuantisedHamiltonian
+from quiche.core import SecondQuantisedHamiltonian
 
 # %%
 # Define the chemical system.
@@ -142,11 +144,11 @@ ham_jw = sq_ham.to_qubit_hamiltonian(mapping=Mapping.JordanWigner)
 ham_p = sq_ham.to_qubit_hamiltonian(mapping=Mapping.Parity)
 
 print("Bravyi-Kitaev:")
-print(ham_bk.paulis)
+print(ham_bk)
 print("Jordan-Wigner:")
-print(ham_jw.paulis)
+print(ham_jw)
 print("Parity:")
-print(ham_p.paulis)
+print(ham_p)
 
 # %% [markdown]
 # You can see that different fermion-to-qubit mappings result in different qubit
