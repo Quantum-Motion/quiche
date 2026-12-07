@@ -322,7 +322,7 @@ class TestRotationQROM:
 
 
 class TestInnerQROAM:
-    """Test for the QROAM loading the inner stateprep data."""
+    """Tests for the QROAM loading the inner state preparation data."""
 
     qroam = InnerQROAM(
         num_orbitals=N,
@@ -605,13 +605,13 @@ class TestGivensLadder:
 class TestRotatedMajorana:
     """Tests for the rotated Majorana operator."""
 
-    bloq = RotatedMajorana(num_orbitals=N, num_bits_phase_grad=B_ROT)
+    rotated_majorana = RotatedMajorana(num_orbitals=N, num_bits_phase_grad=B_ROT)
 
     def test_decomposition(self):
-        assert_valid_bloq_decomposition(self.bloq)
+        assert_valid_bloq_decomposition(self.rotated_majorana)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(self.bloq)
+        assert_equivalent_bloq_counts(self.rotated_majorana)
 
 
 class TestSelectDFTHC:
