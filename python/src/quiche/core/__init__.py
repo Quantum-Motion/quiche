@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Core data structures for quantum primitives, routines and errors."""
+"""Core data structures for quantum primitives."""
 
 from .electronic import (
     DFTHCHamiltonian,

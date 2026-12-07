@@ -265,6 +265,10 @@ class KitaevQPE(_EstimationBase):
     num_shots : int
         Number of individual samples needed per measurement basis. Must be positive.
 
+    Notes
+    -----
+    Follows the protocol of [Kitaev1995]_ and [Kitaev2002]_.
+
     References
     ----------
     .. [Kitaev1995] A. Y. Kitaev, 'Quantum measurements and the Abelian Stabilizer

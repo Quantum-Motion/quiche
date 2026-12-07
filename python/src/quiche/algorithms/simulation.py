@@ -121,9 +121,6 @@ class Trotter(_SimulationBase):
         r"""
         Construct a Trotter instance for a Hamiltonian given a target error.
 
-        Note, this is only a big-O estimate from the Hamiltonian one-norm, rather than a
-        strict inequality. It is expected to be very loose for generic chemical systems.
-
         Parameters
         ----------
         hamiltonian : PauliSum
@@ -140,6 +137,12 @@ class Trotter(_SimulationBase):
         -------
         Trotter
             The Trotter instance, sized to achieve the given error target.
+
+        Notes
+        -----
+        This is only a big-O estimate from the Hamiltonian one-norm [Childs2021]_,
+        rather than a strict inequality. It is expected to be very loose for generic
+        chemical systems.
 
         References
         ----------

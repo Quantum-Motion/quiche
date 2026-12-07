@@ -32,42 +32,10 @@ The main entry point to QUICHE is a `QPESpec` object, which describes the target
 
 ## Usage
 
-Going from a Hamiltonian to a logical resource estimate:
-```python
-from quiche.io import hamlib
-from quiche.core import (
-    ElectronicHamiltonian,
-    Errors,
-    PhaseEstimation,
-    Simulation,
-)
-from quiche.chemistry import HartreeFockState, Mapping
-from quiche.dispatch import QPESpec
-from quiche.resources.logical import logical_gate_resources, logical_qubit_resources
-
-paulis = hamlib.parse(hamlib.read_dataset("H2.hdf5", "ham_JW-4"))
-
-spec = QPESpec(
-    hamiltonian=ElectronicHamiltonian(
-        num_electrons=2,
-        paulis=paulis,
-        mapping=Mapping.JordanWigner,
-    ),
-    state_prep=HartreeFockState.closed_shell(num_electrons=2, num_spin_orbitals=4),
-    algorithm=PhaseEstimation.Textbook,
-    simulation=Simulation.Qubitised,
-    error_budget=Errors(
-        estimation=1e-3,
-        simulation=1e-3,
-        rotations=1e-4,
-        state_prep=1e-4,
-        overlap=0.90,
-    ),
-)
-
-bloq = spec.to_qualtran()
-print(logical_qubit_resources(bloq), logical_gate_resources(bloq))
-```
+See the [quickstart](https://quantum-motion.github.io/quiche/tutorials/quickstart.html)
+for a walkthrough from a Hamiltonian to resource estimates and simulation, and the
+[tutorials](https://quantum-motion.github.io/quiche/tutorials.html) for more detailed
+examples.
 
 ---
 

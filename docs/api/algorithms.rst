@@ -14,6 +14,11 @@ Hamiltonian simulation
 
 .. automodule:: quiche.algorithms.simulation
 
+Block encoding PREP
+~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: quiche.algorithms.block_encoding_prep
+
 State preparation
 -----------------
 

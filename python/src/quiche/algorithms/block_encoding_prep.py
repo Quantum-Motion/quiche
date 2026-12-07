@@ -127,6 +127,10 @@ class AliasSampling(_BlockEncodingPrepBase):
         AliasSampling
             The PREP instance, sized to achieve the given error target.
 
+        Notes
+        -----
+        The number of keep bits follows [VonBurg2021]_.
+
         References
         ----------
         .. [VonBurg2021] V. Von Burg et al., 'Quantum computing enhanced computational
@@ -250,6 +254,10 @@ class QROMRotationTree(_BlockEncodingPrepBase):
         -------
         QROMRotationTree
             The PREP instance, sized to achieve the given error target.
+
+        Notes
+        -----
+        The number of angle bits follows [Low2024]_.
 
         References
         ----------

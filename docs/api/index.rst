@@ -16,7 +16,7 @@ The ``quiche`` package is organised into a small set of subpackages:
    * - :doc:`chemistry <chemistry>`
      - Chemistry helpers including Hartree-Fock states and fermion-to-qubit state mappings.
    * - :doc:`core <core>`
-     - Data structures for Hamiltonians, Pauli operators.
+     - Data structures for Hamiltonians and Pauli operators.
    * - :doc:`dispatch <dispatch>`
      - Specifying a calculation and dispatching it to a backend.
    * - :doc:`io <io>`
