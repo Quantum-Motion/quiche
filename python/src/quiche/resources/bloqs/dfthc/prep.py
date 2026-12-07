@@ -362,15 +362,14 @@ class OuterPrepareDFTHCAdjoint(Bloq):
             (self.prepare.log_block_size_adjoint,)
         )
 
-    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
+    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:
         """Build call graph for OuterPrepareDFTHCAdjoint."""
-        return {
-            self.prepare.uniform_prep.adjoint(): 1,
-            self.qroam_adjoint: 1,
-            self.prepare.inequality_check.adjoint(): 1,
-            self.prepare.cswap.adjoint(): 1,
-            self.prepare.hadamards: 1,
+        counts = {
+            bloq.adjoint(): count
+            for bloq, count in self.prepare.build_call_graph(ssa).items()
         }
+        counts[self.qroam_adjoint] = counts.pop(self.prepare.qroam.adjoint())
+        return counts
 
     def adjoint(self) -> Bloq:
         """Get the state preparation undone by this unpreparation."""
@@ -730,17 +729,15 @@ class InnerPrepareDFTHCAdjoint(Bloq):
         """Define input and/or output registers of the bloq."""
         return self.prepare.signature.adjoint()
 
-    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
+    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:
         """Build call graph for InnerPrepareDFTHCAdjoint."""
         # The adjoints of the parts of `InnerPrepareDFTHC`, without its sign CZ.
-        return {
-            self.prepare.uniform_prep.adjoint(): 1,
-            self.prepare.qroam.adjoint(): 1,
-            self.prepare.tail_qrom.adjoint(): 1,
-            self.prepare.inequality_check.adjoint(): 1,
-            self.prepare.cswap.adjoint(): 1,
-            self.prepare.hadamards: 1,
+        counts = {
+            bloq.adjoint(): count
+            for bloq, count in self.prepare.build_call_graph(ssa).items()
         }
+        counts.pop(CZ())
+        return counts
 
     def adjoint(self) -> Bloq:
         """Get the state preparation undone by this unpreparation."""
