@@ -430,7 +430,7 @@ class TextbookQPE(Bloq):
         ``num_other_ancillas > 0``.
     estimation_bits : CBit, RIGHT
         Measurement results of the phase estimation ancillas, with shape
-        ``(num_qpe_ancillas,)``.
+        ``(num_qpe_ancillas,)``, most significant bit first (big-endian).
     """
 
     simulation_factory: Callable[[int], Bloq]
