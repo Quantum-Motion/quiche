@@ -63,6 +63,9 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
+- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them.
+- Updated `TextbookQPE` to return any additional ancillas in an `other_ancillas` output register instead of freeing them.
+- Updated `QPESpec.to_qualtran()` to return the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
 
 ### Deprecated
 
