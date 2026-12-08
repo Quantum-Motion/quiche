@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -66,6 +67,12 @@ def h2() -> PauliSum:
     id_coeff = -0.098864
 
     return PauliSum(coefficients=coeffs, words=words, identity_coefficient=id_coeff)
+
+
+@pytest.fixture
+def path_to_dfthc_input_data() -> str:
+    """Path to the DFTHC database test file."""
+    return str(Path(__file__).parent / "dfthc_data" / "sq_results.db")
 
 
 @pytest.fixture

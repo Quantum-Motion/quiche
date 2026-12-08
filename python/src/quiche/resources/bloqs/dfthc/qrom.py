@@ -439,205 +439,6 @@ class InnerQROM(UnaryIterationGate):
 
 
 @attrs.frozen
-class InnerQROMTail(UnaryIterationGate):
-    """
-    Inner QROM continuation loading rotations and G for the :math:`D_1/Q_1` terms.
-
-    Parameters
-    ----------
-    num_orbitals : int
-        Number of spatial orbitals, :math:`N` in [Low2025]_.
-    num_ranks : int
-        DFTHC rank, :math:`R` in [Low2025]_.
-    num_copies : int
-        Number of copies per rank component, :math:`C` in [Low2025]_.
-
-    num_bits_phase_grad : int
-        Total number of bits for persistent phase gradient register, :math:`b_{rot}` in
-        [Low2025]_.
-    num_controls : int, optional
-        Number of control qubits (default = 0).
-
-    tail_data : tuple[tuple[int, int], ...] | None, optional
-        ``(rotations, G_1)`` pairs loaded for the :math:`D_1/Q_1` terms, indexed
-        ``[outer_index - RC]``, with each rotation word :math:`(N - 1) b_{rot}` bits
-        wide and `G_1` = 1 for the :math:`Q_1` terms. If None (default),
-        placeholder data is used, which is sufficient for Toffoli resource estimation.
-
-    Registers
-    ---------
-    outer_index : BQUInt
-        Register representing the outer index, :math:`x_o`.
-
-    rotations : QAny
-        Givens rotation angles for the basis rotation.
-
-    G_0 : QBit
-        Qubit selecting between SF and :math:`D_1/Q_1`.
-    G_1 : QBit
-        Qubit selecting between :math:`D_1` and :math:`Q_1`.
-    rank : QAny
-        Register representing the rank, :math:`r`. Not written here, as it is only
-        used for SF terms.
-
-    ctrl : QAny, optional
-        Control qubits.
-
-    References
-    ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-    """
-
-    num_orbitals: int
-    num_ranks: int
-    num_copies: int
-
-    num_bits_phase_grad: int
-
-    num_controls: int = 0
-
-    tail_data: TailData | None = attrs.field(
-        default=None, repr=False, converter=as_tail_data
-    )
-
-    def __attrs_post_init__(self) -> None:
-        """Validate the length and bit widths of the tail data."""
-        if self.tail_data is None:
-            return
-
-        if len(self.tail_data) != self.num_orbitals:
-            err_msg = (
-                f"`tail_data` must have {self.num_orbitals} entries indexed "
-                "[outer_index - RC]."
-            )
-            raise ValueError(err_msg)
-
-        if any(not 0 <= word < 2**self.rotations_size for word, _ in self.tail_data):
-            err_msg = f"`tail_data` words must fit in {self.rotations_size} bits."
-            raise ValueError(err_msg)
-
-        if any(g_1 not in (0, 1) for _, g_1 in self.tail_data):
-            err_msg = "`tail_data` G_1 bits must be 0 or 1."
-            raise ValueError(err_msg)
-
-    @property
-    def num_rc(self) -> int:
-        """Number of SF terms, :math:`RC`."""
-        return self.num_ranks * self.num_copies
-
-    @property
-    def num_outer(self) -> int:
-        """Number of terms for the outer index, :math:`N + RC`."""
-        return self.num_orbitals + self.num_ranks * self.num_copies
-
-    @property
-    def num_bits_outer(self) -> int:
-        """Number of bits needed to represent the outer index."""
-        return bit_length(self.num_outer - 1)
-
-    @property
-    def num_bits_rank(self) -> int:
-        """Number of bits needed to represent the rank, :math:`r`."""
-        return bit_length(self.num_ranks - 1)
-
-    @property
-    def rotations_size(self) -> int:
-        """Rotation register size, :math:`(N - 1) b_{rot}`."""
-        return (self.num_orbitals - 1) * self.num_bits_phase_grad
-
-    @cached_property
-    def control_registers(self) -> tuple[Register, ...]:
-        """Control registers of the QROM."""
-        return (Register("ctrl", QAny(self.num_controls)),) if self.num_controls else ()
-
-    @cached_property
-    def selection_registers(self) -> tuple[Register, ...]:
-        """Index registers iterated over by unary iteration."""
-        return (Register("outer_index", BQUInt(self.num_bits_outer, self.num_outer)),)
-
-    @cached_property
-    def target_registers(self) -> tuple[Register, ...]:
-        """Registers the looked-up data is written into."""
-        return (
-            Register("rotations", QAny(self.rotations_size)),
-            Register("G_0", QBit()),
-            Register("G_1", QBit()),
-            Register("rank", QAny(self.num_bits_rank)),
-        )
-
-    @override
-    def nth_operation(
-        self,
-        context: DecompositionContext,
-        control: Qid,
-        *,
-        outer_index: int,
-        rotations: QidArray,
-        G_0: QidArray,
-        G_1: QidArray,
-        rank: QidArray,
-    ) -> Iterator[OP_TREE]:  # ty: ignore[invalid-method-override]
-        if outer_index < self.num_rc:
-            return
-
-        rotation_word, g_1 = (
-            (0, 0)
-            if self.tail_data is None
-            else self.tail_data[outer_index - self.num_rc]
-        )
-
-        # G_0 = 1 marks a D_1/Q_1 term, which holds for every index here.
-        yield XGate().on(*G_0).controlled_by(control)
-        yield XorK(QBit(), g_1).on(*G_1).controlled_by(control)
-        yield (
-            XorK(QAny(self.rotations_size), rotation_word)
-            .on(*rotations)
-            .controlled_by(control)
-        )
-
-    @override
-    def _break_early(
-        self,
-        selection_index_prefix: tuple[int, ...],
-        l: SymbolicInt,  # noqa: E741 (required for override)
-        r: SymbolicInt,
-    ) -> bool:
-        # Skip terms belonging to `InnerQROM`.
-        return r <= self.num_rc
-
-    def nth_operation_callgraph(self, outer_index: int) -> set[BloqCountT]:
-        """Get the data loading cost for each index."""
-        if outer_index < self.num_rc:
-            return set()
-
-        # Same data as `nth_operation`, so counts match the decomposition.
-        rotation_word, g_1 = (
-            (0, 0)
-            if self.tail_data is None
-            else self.tail_data[outer_index - self.num_rc]
-        )
-        return {
-            (CNOT(), 1),
-            (XorK(QBit(), g_1).controlled(), 1),
-            (XorK(QAny(self.rotations_size), rotation_word).controlled(), 1),
-        }
-
-    def my_static_costs(self, cost_key: CostKey) -> int:
-        """Return qubit counts."""
-        # Qualtran decomposes each data word to count qubits, but the data only sets
-        # which bits are flipped, not the qubit width. Counting the QROM without data
-        # skips these decompositions, so it is much faster and gives the same result.
-        if isinstance(cost_key, QubitCount) and self.tail_data is not None:
-            return get_cost_value(attrs.evolve(self, tail_data=None), cost_key)
-        return NotImplemented
-
-    def adjoint(self) -> Bloq:
-        """Get the measurement-based erasure of this QROM."""
-        return QROMAdjoint(self, unary_size=1, iteration_size=self.num_orbitals)
-
-
-@attrs.frozen
 class InnerQROAM(Bloq):
     """
     QROAM loading the alias sampling data and G and rank for inner state preparation.
@@ -911,6 +712,205 @@ class InnerQROAM(Bloq):
             unary_size=self.block_size_adjoint * self.num_inner,
             iteration_size=ceil(self.num_rc / self.block_size_adjoint),
         )
+
+
+@attrs.frozen
+class InnerQROMTail(UnaryIterationGate):
+    """
+    Inner QROM continuation loading rotations and G for the :math:`D_1/Q_1` terms.
+
+    Parameters
+    ----------
+    num_orbitals : int
+        Number of spatial orbitals, :math:`N` in [Low2025]_.
+    num_ranks : int
+        DFTHC rank, :math:`R` in [Low2025]_.
+    num_copies : int
+        Number of copies per rank component, :math:`C` in [Low2025]_.
+
+    num_bits_phase_grad : int
+        Total number of bits for persistent phase gradient register, :math:`b_{rot}` in
+        [Low2025]_.
+    num_controls : int, optional
+        Number of control qubits (default = 0).
+
+    tail_data : tuple[tuple[int, int], ...] | None, optional
+        ``(rotations, G_1)`` pairs loaded for the :math:`D_1/Q_1` terms, indexed
+        ``[outer_index - RC]``, with each rotation word :math:`(N - 1) b_{rot}` bits
+        wide and `G_1` = 1 for the :math:`Q_1` terms. If None (default),
+        placeholder data is used, which is sufficient for Toffoli resource estimation.
+
+    Registers
+    ---------
+    outer_index : BQUInt
+        Register representing the outer index, :math:`x_o`.
+
+    rotations : QAny
+        Givens rotation angles for the basis rotation.
+
+    G_0 : QBit
+        Qubit selecting between SF and :math:`D_1/Q_1`.
+    G_1 : QBit
+        Qubit selecting between :math:`D_1` and :math:`Q_1`.
+    rank : QAny
+        Register representing the rank, :math:`r`. Not written here, as it is only
+        used for SF terms.
+
+    ctrl : QAny, optional
+        Control qubits.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    """
+
+    num_orbitals: int
+    num_ranks: int
+    num_copies: int
+
+    num_bits_phase_grad: int
+
+    num_controls: int = 0
+
+    tail_data: TailData | None = attrs.field(
+        default=None, repr=False, converter=as_tail_data
+    )
+
+    def __attrs_post_init__(self) -> None:
+        """Validate the length and bit widths of the tail data."""
+        if self.tail_data is None:
+            return
+
+        if len(self.tail_data) != self.num_orbitals:
+            err_msg = (
+                f"`tail_data` must have {self.num_orbitals} entries indexed "
+                "[outer_index - RC]."
+            )
+            raise ValueError(err_msg)
+
+        if any(not 0 <= word < 2**self.rotations_size for word, _ in self.tail_data):
+            err_msg = f"`tail_data` words must fit in {self.rotations_size} bits."
+            raise ValueError(err_msg)
+
+        if any(g_1 not in (0, 1) for _, g_1 in self.tail_data):
+            err_msg = "`tail_data` G_1 bits must be 0 or 1."
+            raise ValueError(err_msg)
+
+    @property
+    def num_rc(self) -> int:
+        """Number of SF terms, :math:`RC`."""
+        return self.num_ranks * self.num_copies
+
+    @property
+    def num_outer(self) -> int:
+        """Number of terms for the outer index, :math:`N + RC`."""
+        return self.num_orbitals + self.num_ranks * self.num_copies
+
+    @property
+    def num_bits_outer(self) -> int:
+        """Number of bits needed to represent the outer index."""
+        return bit_length(self.num_outer - 1)
+
+    @property
+    def num_bits_rank(self) -> int:
+        """Number of bits needed to represent the rank, :math:`r`."""
+        return bit_length(self.num_ranks - 1)
+
+    @property
+    def rotations_size(self) -> int:
+        """Rotation register size, :math:`(N - 1) b_{rot}`."""
+        return (self.num_orbitals - 1) * self.num_bits_phase_grad
+
+    @cached_property
+    def control_registers(self) -> tuple[Register, ...]:
+        """Control registers of the QROM."""
+        return (Register("ctrl", QAny(self.num_controls)),) if self.num_controls else ()
+
+    @cached_property
+    def selection_registers(self) -> tuple[Register, ...]:
+        """Index registers iterated over by unary iteration."""
+        return (Register("outer_index", BQUInt(self.num_bits_outer, self.num_outer)),)
+
+    @cached_property
+    def target_registers(self) -> tuple[Register, ...]:
+        """Registers the looked-up data is written into."""
+        return (
+            Register("rotations", QAny(self.rotations_size)),
+            Register("G_0", QBit()),
+            Register("G_1", QBit()),
+            Register("rank", QAny(self.num_bits_rank)),
+        )
+
+    @override
+    def nth_operation(
+        self,
+        context: DecompositionContext,
+        control: Qid,
+        *,
+        outer_index: int,
+        rotations: QidArray,
+        G_0: QidArray,
+        G_1: QidArray,
+        rank: QidArray,
+    ) -> Iterator[OP_TREE]:  # ty: ignore[invalid-method-override]
+        if outer_index < self.num_rc:
+            return
+
+        rotation_word, g_1 = (
+            (0, 0)
+            if self.tail_data is None
+            else self.tail_data[outer_index - self.num_rc]
+        )
+
+        # G_0 = 1 marks a D_1/Q_1 term, which holds for every index here.
+        yield XGate().on(*G_0).controlled_by(control)
+        yield XorK(QBit(), g_1).on(*G_1).controlled_by(control)
+        yield (
+            XorK(QAny(self.rotations_size), rotation_word)
+            .on(*rotations)
+            .controlled_by(control)
+        )
+
+    @override
+    def _break_early(
+        self,
+        selection_index_prefix: tuple[int, ...],
+        l: SymbolicInt,  # noqa: E741 (required for override)
+        r: SymbolicInt,
+    ) -> bool:
+        # Skip terms belonging to `InnerQROM`.
+        return r <= self.num_rc
+
+    def nth_operation_callgraph(self, outer_index: int) -> set[BloqCountT]:
+        """Get the data loading cost for each index."""
+        if outer_index < self.num_rc:
+            return set()
+
+        # Same data as `nth_operation`, so counts match the decomposition.
+        rotation_word, g_1 = (
+            (0, 0)
+            if self.tail_data is None
+            else self.tail_data[outer_index - self.num_rc]
+        )
+        return {
+            (CNOT(), 1),
+            (XorK(QBit(), g_1).controlled(), 1),
+            (XorK(QAny(self.rotations_size), rotation_word).controlled(), 1),
+        }
+
+    def my_static_costs(self, cost_key: CostKey) -> int:
+        """Return qubit counts."""
+        # Qualtran decomposes each data word to count qubits, but the data only sets
+        # which bits are flipped, not the qubit width. Counting the QROM without data
+        # skips these decompositions, so it is much faster and gives the same result.
+        if isinstance(cost_key, QubitCount) and self.tail_data is not None:
+            return get_cost_value(attrs.evolve(self, tail_data=None), cost_key)
+        return NotImplemented
+
+    def adjoint(self) -> Bloq:
+        """Get the measurement-based erasure of this QROM."""
+        return QROMAdjoint(self, unary_size=1, iteration_size=self.num_orbitals)
 
 
 @attrs.frozen

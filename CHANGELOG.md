@@ -32,6 +32,9 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
 - Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
 - Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
+- Added `outer_qrom_weights` and `encode_outer_data` to `bloqs.dfthc.encodings` to encode the weights of the outer indices as alias sampling data for the outer QROAM.
+- Added an `outer_data` field to the DFTHC bloqs to load this data into the outer QROAM, set by `from_dfthc_hamiltonian`.
+- Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
 - Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
 - Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
 
@@ -62,6 +65,9 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
+- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them.
+- Updated `TextbookQPE` to return any additional ancillas in an `other_ancillas` output register instead of freeing them.
+- Updated `QPESpec.to_qualtran()` to return the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
 - Changed the `QuESTEnv` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags, replacing the positional integer flags.
 - Changed the `Qureg` constructor to take optional keyword-only `density`, `distributed`, `gpu` and `multithreaded` flags.
 - Changed `Qureg.createForcedQureg` to take an optional keyword-only `density` flag.
