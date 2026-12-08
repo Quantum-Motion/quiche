@@ -22,18 +22,10 @@ import pytest
 from numpy.typing import ArrayLike
 from qualtran import BloqBuilder
 from qualtran.bloqs.basic_gates import CZ
-from qualtran.resource_counting import (
-    QECGatesCost,
-    QubitCount,
-    get_bloq_callee_counts,
-    get_cost_value,
-)
-from qualtran.resource_counting.generalizers import ignore_alloc_free, ignore_split_join
+from qualtran.resource_counting import get_bloq_callee_counts
+from qualtran.resource_counting.generalizers import ignore_split_join
 from qualtran.simulation.classical_sim import ClassicalValT
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-    assert_valid_bloq_decomposition,
-)
+from qualtran.testing import assert_valid_bloq_decomposition
 
 from quiche.core.electronic import DFTHCHamiltonian
 from quiche.io import dfthc_db
@@ -65,7 +57,13 @@ from quiche.resources.bloqs.dfthc.qrom import (
     InnerQROMTail,
     RotationQROM,
 )
-from quiche.resources.bloqs.dfthc.select import GivensLadder
+from quiche.resources.bloqs.dfthc.select import GivensLadder, RotatedMajorana
+from quiche.resources.logical import logical_gate_resources
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
+)
 
 # FeMoco-54 parameters, from G. H. Low et al., "Fast Quantum Simulation of Electronic
 # Structure by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016
@@ -238,9 +236,7 @@ class TestOuterPrepareDFTHC:
         "prep", [prep, prep_with_data], ids=["placeholder_data", "outer_data"]
     )
     def test_bloq_counts(self, prep: OuterPrepareDFTHC):
-        assert_equivalent_bloq_counts(
-            prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(prep)
 
     def test_loads_outer_data(self):
         cbloq = self.prep_with_data.qroam.decompose_bloq()
@@ -306,9 +302,7 @@ class TestInnerPrepareDFTHC:
         assert_valid_bloq_decomposition(self.prep)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.prep)
 
     def test_adjoint_omits_cz(self):
         # The CZ applies the sign factor (-1)^(f d) once, in the forward preparation,
@@ -331,9 +325,7 @@ class TestRotationPrepareDFTHC:
         assert_valid_bloq_decomposition(self.prep)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.prep)
 
 
 class TestInnerQROM:
@@ -360,14 +352,10 @@ class TestInnerQROM:
         assert_valid_bloq_decomposition(self.qrom)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
 
     def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
+        assert_equivalent_qubit_counts(self.qrom)
 
     def test_loads_inner_data(self):
         cbloq = self.qrom.decompose_bloq()
@@ -442,8 +430,28 @@ class TestInnerQROM:
         # loads the rank and zero words with controlled XorKs.
         assert_equivalent_bloq_counts(
             attrs.evolve(self.qrom, inner_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
+            generalizer=[ignore_split_join],
         )
+
+
+class TestInnerQROAM:
+    """Tests for the QROAM loading the inner state preparation data."""
+
+    qroam = InnerQROAM(
+        num_orbitals=N,
+        num_ranks=R,
+        num_bases=B,
+        num_copies=C,
+        num_bits_keep=B_K2,
+        log_block_size=K_2,
+        log_block_size_adjoint=K_4,
+    )
+
+    def test_decomposition(self):
+        assert_valid_bloq_decomposition(self.qroam)
+
+    def test_bloq_counts(self):
+        assert_equivalent_bloq_counts(self.qroam)
 
 
 class TestInnerQROMTail:
@@ -462,14 +470,10 @@ class TestInnerQROMTail:
         assert_valid_bloq_decomposition(self.qrom)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
 
     def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
+        assert_equivalent_qubit_counts(self.qrom)
 
     def test_loads_tail_data(self):
         data = tuple((1000 * (j + 1), j % 2) for j in range(N_SMALL))
@@ -530,7 +534,7 @@ class TestInnerQROMTail:
         # flips G_0 and loads zeros with controlled XorKs.
         assert_equivalent_bloq_counts(
             attrs.evolve(self.qrom, tail_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
+            generalizer=[ignore_split_join],
         )
 
 
@@ -552,14 +556,10 @@ class TestRotationQROM:
         assert_valid_bloq_decomposition(self.qrom)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
 
     def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
+        assert_equivalent_qubit_counts(self.qrom)
 
     def test_loads_rotation_data(self):
         data = tuple(
@@ -623,8 +623,7 @@ class TestRotationQROM:
         # Without data the call graph must still match the decomposition, which loads
         # zeros with a controlled XorK rather than the `(CNOT(), 0)` placeholder.
         assert_equivalent_bloq_counts(
-            attrs.evolve(self.qrom, rotation_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
+            attrs.evolve(self.qrom, rotation_data=None), generalizer=[ignore_split_join]
         )
 
 
@@ -637,9 +636,7 @@ class TestMajorana:
         assert_valid_bloq_decomposition(self.majorana)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.majorana, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.majorana)
 
     @pytest.mark.parametrize(
         ("g_1", "expected"),
@@ -669,12 +666,10 @@ class TestGivensLadder:
         assert_valid_bloq_decomposition(self.ladder)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.ladder, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.ladder)
 
     def test_cliffords_per_rung(self):
-        cost = get_cost_value(self.ladder, QECGatesCost())
+        cost = logical_gate_resources(self.ladder)
         # Per rung: 12 explicit Cliffords, plus 9 b_rot - 8 for each of the two
         # additions into the phase gradient (Qualtran 0.7 counts).
         assert cost.clifford == (N - 1) * (12 + 2 * (9 * B_ROT - 8))
@@ -704,6 +699,18 @@ class TestGivensLadder:
         np.testing.assert_allclose(unitary / unitary[0, 0], np.eye(4), atol=1e-10)
 
 
+class TestRotatedMajorana:
+    """Tests for the rotated Majorana operator."""
+
+    rotated_majorana = RotatedMajorana(num_orbitals=N, num_bits_phase_grad=B_ROT)
+
+    def test_decomposition(self):
+        assert_valid_bloq_decomposition(self.rotated_majorana)
+
+    def test_bloq_counts(self):
+        assert_equivalent_bloq_counts(self.rotated_majorana)
+
+
 class TestSelectDFTHC:
     """Tests for the SELECT operator."""
 
@@ -713,9 +720,7 @@ class TestSelectDFTHC:
         assert_valid_bloq_decomposition(self.select)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.select, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.select)
 
 
 class TestDFTHCInnerBlockEncoding:
@@ -737,9 +742,7 @@ class TestDFTHCInnerBlockEncoding:
         assert_valid_bloq_decomposition(self.inner)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.inner, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.inner)
 
 
 class TestDFTHCBlockEncoding:
@@ -769,9 +772,7 @@ class TestDFTHCBlockEncoding:
         assert_valid_bloq_decomposition(self.block_encoding)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.block_encoding, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.block_encoding)
 
     def test_from_dfthc_hamiltonian(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
         block_encoding_from_fh = DFTHCBlockEncoding.from_dfthc_hamiltonian(
@@ -909,9 +910,7 @@ class TestDFTHCWalkOperator:
         assert_valid_bloq_decomposition(self.walk)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.walk, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.walk)
 
     def test_from_dfthc_hamiltonian(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
         walk_from_fh = DFTHCWalkOperator.from_dfthc_hamiltonian(
