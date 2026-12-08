@@ -45,17 +45,21 @@ from quiche.core.electronic import DFTHCHamiltonian
 from quiche.resources.bloqs.dfthc.encodings import (
     InnerData,
     InnerSignData,
+    OuterData,
     RotationData,
     TailData,
     as_inner_data,
     as_inner_sign_data,
+    as_outer_data,
     as_rotation_data,
     as_tail_data,
     encode_inner_data,
+    encode_outer_data,
     encode_rotation_data,
     encode_tail_data,
     inner_qrom_coefficients,
     inner_qrom_signs,
+    outer_qrom_weights,
     rotation_qrom_angles,
     tail_qrom_angles,
 )
@@ -109,16 +113,16 @@ class DFTHCInnerBlockEncoding(BlockEncoding):
         computed by ``inner_qrom_signs``. They are not loaded, but applied by the
         phase fixup of the inner QROAM's erasure. If None (default), no signs are
         specified, which is sufficient for Toffoli resource estimation.
-    rotation_data : tuple[tuple[int, ...], ...] | None, optional
-        Packed Givens rotation words loaded by the rotation QROM, indexed
-        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
-        If None (default), placeholder data is used, which is sufficient for
-        Toffoli resource estimation.
     tail_data : tuple[tuple[int, int], ...] | None, optional
         ``(rotations, G_1)`` pairs loaded by the tail QROM for the :math:`D_1/Q_1`
         terms, indexed ``[outer_index - RC]``, with each rotation word
         :math:`(N - 1) b_{rot}` bits wide. If None (default), placeholder data is
         used, which is sufficient for Toffoli resource estimation.
+    rotation_data : tuple[tuple[int, ...], ...] | None, optional
+        Packed Givens rotation words loaded by the rotation QROM, indexed
+        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
+        If None (default), placeholder data is used, which is sufficient for
+        Toffoli resource estimation.
 
     Registers
     ---------
@@ -179,11 +183,11 @@ class DFTHCInnerBlockEncoding(BlockEncoding):
     sign_data: InnerSignData | None = attrs.field(
         default=None, repr=False, converter=as_inner_sign_data
     )
-    rotation_data: RotationData | None = attrs.field(
-        default=None, repr=False, converter=as_rotation_data
-    )
     tail_data: TailData | None = attrs.field(
         default=None, repr=False, converter=as_tail_data
+    )
+    rotation_data: RotationData | None = attrs.field(
+        default=None, repr=False, converter=as_rotation_data
     )
 
     def __attrs_post_init__(self) -> None:
@@ -406,6 +410,11 @@ class DFTHCBlockEncoding(BlockEncoding):
     num_controls : int, optional
         Number of control qubits (default = 0).
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+        :meth:`from_dfthc_hamiltonian` always sets it.
     inner_data : tuple[tuple[int, ...], ...] | None, optional
         Alias sampling words loaded by the inner QROAM for the SF terms, indexed
         ``[outer_index][inner_index]``, as packed by ``encode_inner_data``. If None
@@ -417,16 +426,21 @@ class DFTHCBlockEncoding(BlockEncoding):
         phase fixup of the inner QROAM's erasure. If None (default), no signs are
         specified, which is sufficient for Toffoli resource estimation.
         :meth:`from_dfthc_hamiltonian` always sets it.
-    rotation_data : tuple[tuple[int, ...], ...] | None, optional
-        Packed Givens rotation words loaded by the rotation QROM, indexed
-        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
-        If None (default), placeholder data is used, which is sufficient for
-        Toffoli resource estimation. :meth:`from_dfthc_hamiltonian` always sets it.
     tail_data : tuple[tuple[int, int], ...] | None, optional
         ``(rotations, G_1)`` pairs loaded by the tail QROM for the :math:`D_1/Q_1`
         terms, indexed ``[outer_index - RC]``, with each rotation word
         :math:`(N - 1) b_{rot}` bits wide. If None (default), placeholder data is
         used, which is sufficient for Toffoli resource estimation.
+        :meth:`from_dfthc_hamiltonian` always sets it.
+    rotation_data : tuple[tuple[int, ...], ...] | None, optional
+        Packed Givens rotation words loaded by the rotation QROM, indexed
+        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
+        If None (default), placeholder data is used, which is sufficient for
+        Toffoli resource estimation. :meth:`from_dfthc_hamiltonian` always sets it.
+
+    normalisation_factor : float | None, optional
+        Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
+        `alpha`. If None (default), `alpha` raises a ``ValueError``.
         :meth:`from_dfthc_hamiltonian` always sets it.
 
     Registers
@@ -494,24 +508,36 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     num_controls: int = 0
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
     inner_data: InnerData | None = attrs.field(
         default=None, repr=False, converter=as_inner_data
     )
     sign_data: InnerSignData | None = attrs.field(
         default=None, repr=False, converter=as_inner_sign_data
     )
-    rotation_data: RotationData | None = attrs.field(
-        default=None, repr=False, converter=as_rotation_data
-    )
     tail_data: TailData | None = attrs.field(
         default=None, repr=False, converter=as_tail_data
     )
+    rotation_data: RotationData | None = attrs.field(
+        default=None, repr=False, converter=as_rotation_data
+    )
+
+    normalisation_factor: float | None = None
 
     def __attrs_post_init__(self) -> None:
         """Validate inputs."""
         if self.num_bits_amp_rotations > self.num_bits_phase_grad:
             err_msg = (
                 "Phase gradient register not large enough for number of rotation bits."
+            )
+            raise ValueError(err_msg)
+
+        if self.normalisation_factor is not None and not self.normalisation_factor > 0:
+            err_msg = (
+                "`normalisation_factor` must be positive, got "
+                f"{self.normalisation_factor}."
             )
             raise ValueError(err_msg)
 
@@ -531,7 +557,7 @@ class DFTHCBlockEncoding(BlockEncoding):
         num_controls: int = 0,
         rng: np.random.Generator | None = None,
     ) -> Self:
-        """
+        r"""
         DFTHC Hamiltonian block encoding, starting from DFTHCHamiltonian parameters.
 
         Parameters
@@ -576,11 +602,15 @@ class DFTHCBlockEncoding(BlockEncoding):
 
         Notes
         -----
-        The Givens rotation words computed from `hamiltonian` are always loaded
-        into the rotation QROM, and those of the one body eigenvectors with their
-        `G_1` bits into the tail QROM. The alias sampling words of the SF terms are
-        loaded into the inner QROAM, and their sign bits are applied by its
-        erasure. To use placeholder data instead, call the constructor directly.
+        The alias sampling data of the outer indices computed from `hamiltonian` is
+        always loaded into the outer QROAM, and that of the SF terms into the inner
+        QROAM, whose erasure applies their sign bits. The Givens rotation words of
+        the one body eigenvectors are always loaded with their `G_1` bits into the
+        tail QROM, and those of the SF terms into the rotation QROM. To use
+        placeholder data instead, call the constructor directly.
+
+        The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
+        outer weights (eq. (B9)).
 
         References
         ----------
@@ -588,7 +618,9 @@ class DFTHCBlockEncoding(BlockEncoding):
            by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
            p. 041016, Oct. 2025.
         """
+        outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
+
         return cls(
             num_orbitals=hamiltonian.num_orbitals,
             num_ranks=hamiltonian.num_ranks,
@@ -603,16 +635,18 @@ class DFTHCBlockEncoding(BlockEncoding):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
+            outer_data=encode_outer_data(outer_weights, num_bits_keep_outer, rng=rng),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),
             sign_data=inner_qrom_signs(hamiltonian),
-            rotation_data=encode_rotation_data(
-                rotation_qrom_angles(hamiltonian), num_bits_phase_grad, rng=rng
-            ),
             tail_data=encode_tail_data(
                 tail_angles, tail_negative, num_bits_phase_grad, rng=rng
             ),
+            rotation_data=encode_rotation_data(
+                rotation_qrom_angles(hamiltonian), num_bits_phase_grad, rng=rng
+            ),
+            normalisation_factor=0.5 * float(outer_weights.sum()),
         )
 
     @property
@@ -697,8 +731,26 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     @property
     def alpha(self) -> float:
-        """Normalisation factor of the block encoding."""
-        raise NotImplementedError
+        r"""
+        Normalisation factor of the block encoding, :math:`\Lambda` in [Low2025]_.
+
+        The bloq block encodes :math:`H_{SA} / \Lambda - 1` (eq. (10)), so it is a
+        block encoding of :math:`H_{SA} - \Lambda I` with normalisation factor
+        :math:`\Lambda` (eq. (33)). If no data is used, this raises
+        ``ValueError``.
+
+        Raises
+        ------
+        ValueError
+            If `normalisation_factor` is not set, as for placeholder data.
+        """
+        if self.normalisation_factor is None:
+            err_msg = (
+                "`normalisation_factor` is not set: build the block encoding with "
+                "`from_dfthc_hamiltonian` or pass `normalisation_factor`."
+            )
+            raise ValueError(err_msg)
+        return self.normalisation_factor
 
     @property
     def epsilon(self) -> float:
@@ -722,6 +774,7 @@ class DFTHCBlockEncoding(BlockEncoding):
             num_bits_amp_rotations=self.num_bits_amp_rotations,
             log_block_size=self.log_block_size_outer,
             log_block_size_adjoint=self.log_block_size_outer_adjoint,
+            outer_data=self.outer_data,
         )
 
     @property
@@ -739,8 +792,8 @@ class DFTHCBlockEncoding(BlockEncoding):
             log_block_size_inner_adjoint=self.log_block_size_inner_adjoint,
             inner_data=self.inner_data,
             sign_data=self.sign_data,
-            rotation_data=self.rotation_data,
             tail_data=self.tail_data,
+            rotation_data=self.rotation_data,
         )
 
     @property
@@ -803,7 +856,7 @@ class DFTHCBlockEncoding(BlockEncoding):
 
 @attrs.frozen
 class DFTHCWalkOperator(Bloq):
-    """
+    r"""
     Qubitisation walk operator for the DFTHC block encoding.
 
     Parameters
@@ -842,6 +895,11 @@ class DFTHCWalkOperator(Bloq):
     num_controls : int, optional
         Number of control qubits (default = 0).
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+        :meth:`from_dfthc_hamiltonian` always sets it.
     inner_data : tuple[tuple[int, ...], ...] | None, optional
         Alias sampling words loaded by the inner QROAM for the SF terms, indexed
         ``[outer_index][inner_index]``, as packed by ``encode_inner_data``. If None
@@ -853,17 +911,22 @@ class DFTHCWalkOperator(Bloq):
         phase fixup of the inner QROAM's erasure. If None (default), no signs are
         specified, which is sufficient for Toffoli resource estimation.
         :meth:`from_dfthc_hamiltonian` always sets it.
-    rotation_data : tuple[tuple[int, ...], ...] | None, optional
-        Packed Givens rotation words loaded by the rotation QROM, indexed
-        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
-        If None (default), placeholder data is used, which is sufficient for
-        Toffoli resource estimation. :meth:`from_dfthc_hamiltonian` always sets it.
     tail_data : tuple[tuple[int, int], ...] | None, optional
         ``(rotations, G_1)`` pairs loaded by the tail QROM for the :math:`D_1/Q_1`
         terms, indexed ``[outer_index - RC]``, with each rotation word
         :math:`(N - 1) b_{rot}` bits wide. If None (default), placeholder data is
         used, which is sufficient for Toffoli resource estimation.
         :meth:`from_dfthc_hamiltonian` always sets it.
+    rotation_data : tuple[tuple[int, ...], ...] | None, optional
+        Packed Givens rotation words loaded by the rotation QROM, indexed
+        ``[rank][inner_index]`` with each word :math:`(N - 1) b_{rot}` bits wide.
+        If None (default), placeholder data is used, which is sufficient for
+        Toffoli resource estimation. :meth:`from_dfthc_hamiltonian` always sets it.
+
+    normalisation_factor : float | None, optional
+        Normalisation factor :math:`\Lambda` of eq. (33) in [Low2025]_, returned by
+        the `alpha` of `block_encoding`. If None (default), that `alpha` raises a
+        ``ValueError``. :meth:`from_dfthc_hamiltonian` always sets it.
 
     Registers
     ---------
@@ -911,18 +974,23 @@ class DFTHCWalkOperator(Bloq):
 
     num_controls: int = 0
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
     inner_data: InnerData | None = attrs.field(
         default=None, repr=False, converter=as_inner_data
     )
     sign_data: InnerSignData | None = attrs.field(
         default=None, repr=False, converter=as_inner_sign_data
     )
-    rotation_data: RotationData | None = attrs.field(
-        default=None, repr=False, converter=as_rotation_data
-    )
     tail_data: TailData | None = attrs.field(
         default=None, repr=False, converter=as_tail_data
     )
+    rotation_data: RotationData | None = attrs.field(
+        default=None, repr=False, converter=as_rotation_data
+    )
+
+    normalisation_factor: float | None = None
 
     @classmethod
     def from_dfthc_hamiltonian(  # noqa: PLR0913
@@ -940,7 +1008,7 @@ class DFTHCWalkOperator(Bloq):
         num_controls: int = 0,
         rng: np.random.Generator | None = None,
     ) -> Self:
-        """
+        r"""
         DFTHC Hamiltonian walk operator, starting from DFTHCHamiltonian parameters.
 
         Parameters
@@ -985,11 +1053,15 @@ class DFTHCWalkOperator(Bloq):
 
         Notes
         -----
-        The Givens rotation words computed from `hamiltonian` are always loaded
-        into the rotation QROM, and those of the one body eigenvectors with their
-        `G_1` bits into the tail QROM. The alias sampling words of the SF terms are
-        loaded into the inner QROAM, and their sign bits are applied by its
-        erasure. To use placeholder data instead, call the constructor directly.
+        The alias sampling data of the outer indices computed from `hamiltonian` is
+        always loaded into the outer QROAM, and that of the SF terms into the inner
+        QROAM, whose erasure applies their sign bits. The Givens rotation words of
+        the one body eigenvectors are always loaded with their `G_1` bits into the
+        tail QROM, and those of the SF terms into the rotation QROM. To use
+        placeholder data instead, call the constructor directly.
+
+        The normalisation factor :math:`\Lambda` (eq. (33)) is half the sum of the
+        outer weights (eq. (B9)).
 
         References
         ----------
@@ -997,7 +1069,9 @@ class DFTHCWalkOperator(Bloq):
            by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
            p. 041016, Oct. 2025.
         """
+        outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
+
         return cls(
             num_orbitals=hamiltonian.num_orbitals,
             num_ranks=hamiltonian.num_ranks,
@@ -1012,16 +1086,18 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer=log_block_size_outer,
             log_block_size_outer_adjoint=log_block_size_outer_adjoint,
             num_controls=num_controls,
+            outer_data=encode_outer_data(outer_weights, num_bits_keep_outer, rng=rng),
             inner_data=encode_inner_data(
                 inner_qrom_coefficients(hamiltonian), num_bits_keep_inner, rng=rng
             ),
             sign_data=inner_qrom_signs(hamiltonian),
-            rotation_data=encode_rotation_data(
-                rotation_qrom_angles(hamiltonian), num_bits_phase_grad, rng=rng
-            ),
             tail_data=encode_tail_data(
                 tail_angles, tail_negative, num_bits_phase_grad, rng=rng
             ),
+            rotation_data=encode_rotation_data(
+                rotation_qrom_angles(hamiltonian), num_bits_phase_grad, rng=rng
+            ),
+            normalisation_factor=0.5 * float(outer_weights.sum()),
         )
 
     @property
@@ -1056,10 +1132,12 @@ class DFTHCWalkOperator(Bloq):
             log_block_size_outer=self.log_block_size_outer,
             log_block_size_outer_adjoint=self.log_block_size_outer_adjoint,
             num_controls=0,
+            outer_data=self.outer_data,
             inner_data=self.inner_data,
             sign_data=self.sign_data,
-            rotation_data=self.rotation_data,
             tail_data=self.tail_data,
+            rotation_data=self.rotation_data,
+            normalisation_factor=self.normalisation_factor,
         )
 
     @property

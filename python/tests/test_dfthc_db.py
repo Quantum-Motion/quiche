@@ -25,12 +25,6 @@ import pytest
 from quiche.io import dfthc_db
 
 
-@pytest.fixture
-def path_to_dfthc_input_data() -> str:
-    """Path to the DFTHC database test file."""
-    return str(Path(__file__).parent / "dfthc_data" / "sq_results.db")
-
-
 def test_missing_file(tmp_path: Path):
     """Test behaviour when input file is missing."""
     path = tmp_path / "missing.db"

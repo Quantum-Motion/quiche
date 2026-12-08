@@ -41,10 +41,12 @@ from qualtran.symbolics import bit_length
 from quiche.resources.bloqs.dfthc.encodings import (
     InnerData,
     InnerSignData,
+    OuterData,
     RotationData,
     TailData,
     as_inner_data,
     as_inner_sign_data,
+    as_outer_data,
     as_rotation_data,
     as_tail_data,
 )
@@ -153,6 +155,11 @@ class OuterPrepareDFTHC(Bloq):
     log_block_size_adjoint : int
         Log of the block size for QROAM adjoint, :math:`k_5` in [Low2025]_.
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+
     Registers
     ---------
     outer_index : QAny
@@ -199,12 +206,34 @@ class OuterPrepareDFTHC(Bloq):
     log_block_size: int
     log_block_size_adjoint: int
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
+
     def __attrs_post_init__(self) -> None:
-        """Validate inputs."""
+        """Validate inputs, and the length and values of the outer data."""
         if self.num_bits_amp_rotations > self.num_bits_phase_grad:
             err_msg = (
                 "Phase gradient register not large enough for number of rotation bits."
             )
+            raise ValueError(err_msg)
+
+        if self.outer_data is None:
+            return
+
+        if len(self.outer_data) != self.num_outer:
+            err_msg = (
+                f"`outer_data` must have {self.num_outer} entries indexed "
+                "[outer_index]."
+            )
+            raise ValueError(err_msg)
+
+        if any(not 0 <= alt < self.num_outer for alt, _ in self.outer_data):
+            err_msg = f"`outer_data` alt values must be in [0, {self.num_outer})."
+            raise ValueError(err_msg)
+
+        if any(not 0 <= keep < 2**self.num_bits_keep for _, keep in self.outer_data):
+            err_msg = f"`outer_data` keep values must fit in {self.num_bits_keep} bits."
             raise ValueError(err_msg)
 
     @property
@@ -251,9 +280,21 @@ class OuterPrepareDFTHC(Bloq):
     @property
     def qroam(self) -> QROAMClean:
         """QROAM loading the alias sampling data."""
-        return QROAMClean.build_from_bitsize(
-            (self.num_outer,),
-            (self.num_bits_outer, self.num_bits_keep),
+        if self.outer_data is None:
+            return QROAMClean.build_from_bitsize(
+                (self.num_outer,),
+                (self.num_bits_outer, self.num_bits_keep),
+                log_block_sizes=(self.log_block_size,),
+            )
+
+        # `outer_data` holds one (alt, keep) pair per outer index, but QROAMClean
+        # takes one array per target register, so split the pairs into two arrays.
+        alt, keep = zip(*self.outer_data, strict=True)
+        # Without explicit `target_bitsizes`, the registers shrink to fit the data.
+        return QROAMClean.build_from_data(
+            alt,
+            keep,
+            target_bitsizes=(self.num_bits_outer, self.num_bits_keep),
             log_block_sizes=(self.log_block_size,),
         )
 
