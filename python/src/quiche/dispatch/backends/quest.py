@@ -17,16 +17,19 @@
 from __future__ import annotations
 
 from functools import partial
-from typing import Any, assert_never
+from typing import TYPE_CHECKING, Any, assert_never
 
-from quiche import QPESpec, algorithms
+from quiche import algorithms
 from quiche.bindings import quiche_bindings as bindings
 from quiche.dispatch.backends import UnsupportedAlgorithmError
 from quiche.simulation import QuESTRoutine, QuregLayout, QuregOp
 from quiche.simulation.utils import _with_quest_hamiltonian
 
+if TYPE_CHECKING:
+    from quiche import QPESpec
 
-def get_stateprep_op(spec: QPESpec) -> QuregOp:
+
+def _get_stateprep_op(spec: QPESpec) -> QuregOp:
     """Pattern matching and construction for QuEST state preparation."""
     match spec.stateprep:
         case algorithms.IdentityStateprep():
@@ -41,6 +44,7 @@ def _get_simulation_kwargs(
     spec: QPESpec,
     layout: QuregLayout,
 ) -> dict[str, Any]:
+    """Map a simulation algorithm to its QuEST binding keyword arguments."""
     match spec.simulation:
         case algorithms.QDRIFT(num_samples=num_samples, seed=seed, time=time):
             return {"reps": num_samples, "time": time, "seed": seed}
@@ -62,6 +66,7 @@ def _get_estimation_kwargs(
     spec: QPESpec,
     layout: QuregLayout,
 ) -> dict[str, Any]:
+    """Map a phase estimation algorithm to its QuEST binding keyword arguments."""
     match spec.estimation:
         case algorithms.KitaevQPE(num_rounds=num_rounds):
             return {"num_bits": num_rounds, "ancilla_index": layout.qpe[0]}
@@ -76,8 +81,11 @@ def _get_estimation_kwargs(
                     return {"ancillas": layout.qpe}
                 case _:
                     assert_never(spec.simulation)
-        case _:
+        # TODO(Vasco): finish wiring in
+        case algorithms.IterativeQPE():
             raise UnsupportedAlgorithmError(spec, QuESTBackend)
+        case _:
+            assert_never(spec.estimation)
 
 
 # fmt: off
@@ -93,8 +101,8 @@ _BINDING_MAP = {
 # fmt: on
 
 
-def get_estimation_op(spec: QPESpec, layout: QuregLayout) -> QuregOp:
-    """Pattern matching and construction for QuEST phase estimation."""
+def _get_estimation_op(spec: QPESpec, layout: QuregLayout) -> QuregOp:
+    """Construct the QuEST phase estimation for the given estimation-simulation pair."""
     binding = _BINDING_MAP.get((type(spec.estimation), type(spec.simulation)))
     if binding is None:
         raise UnsupportedAlgorithmError(spec, QuESTBackend)
@@ -119,6 +127,6 @@ class QuESTBackend:
         )
 
         return QuESTRoutine(
-            ops=(get_stateprep_op(spec), get_estimation_op(spec, layout)),
+            ops=(_get_stateprep_op(spec), _get_estimation_op(spec, layout)),
             layout=layout,
         )

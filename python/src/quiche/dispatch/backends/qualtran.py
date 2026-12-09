@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from quiche import QPESpec
 
 
-def get_stateprep_bloq(spec: QPESpec) -> Bloq:
+def _get_stateprep_bloq(spec: QPESpec) -> Bloq:
     """Pattern matching and construction for state preparation Bloq."""
     match spec.stateprep:
         case algorithms.IdentityStateprep(num_qubits=num_qubits):
@@ -43,7 +43,7 @@ def get_stateprep_bloq(spec: QPESpec) -> Bloq:
             assert_never(spec.stateprep)
 
 
-def get_simulation_bloq_factory(spec: QPESpec) -> Callable[[int], Bloq]:
+def _get_simulation_bloq_factory(spec: QPESpec) -> Callable[[int], Bloq]:
     """Pattern matching and construction for simulation factories."""
     match spec.simulation:
         case algorithms.QDRIFT(
@@ -112,12 +112,12 @@ def get_simulation_bloq_factory(spec: QPESpec) -> Callable[[int], Bloq]:
     return factory
 
 
-def get_estimation_bloq(spec: QPESpec) -> Bloq:
+def _get_estimation_bloq(spec: QPESpec) -> Bloq:
     """Pattern matching and construction for QPE Bloq."""
     match spec.estimation:
         case algorithms.TextbookQPE():
             return bloqs.TextbookQPE(
-                simulation_factory=get_simulation_bloq_factory(spec),
+                simulation_factory=_get_simulation_bloq_factory(spec),
                 num_data=spec.simulation.hamiltonian.num_qubits,
                 num_qpe_ancillas=spec.estimation.num_ancillas,
                 num_other_ancillas=spec.simulation.num_ancillas,
@@ -135,6 +135,6 @@ class QualtranBackend:
     def generate(self, spec: QPESpec) -> CompositeBloq:
         """Build the Qualtran CompositeBloq implementing the given QPESpec."""
         bb = BloqBuilder()
-        data = bb.add(get_stateprep_bloq(spec))
-        out_soqs = bb.add_d(get_estimation_bloq(spec), data=data)
+        data = bb.add(_get_stateprep_bloq(spec))
+        out_soqs = bb.add_d(_get_estimation_bloq(spec), data=data)
         return bb.finalize(**out_soqs)
