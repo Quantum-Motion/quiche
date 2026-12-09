@@ -128,6 +128,13 @@ lint.extend-select = [
 lint.pydocstyle.convention = "numpy"
 lint.pydoclint.ignore-one-line-docstrings = true
 
+[tool.ruff.lint.flake8-type-checking.runtime-evaluated-decorators]
+"pydantic.validate_call" = "required"
+"pydantic.dataclasses.dataclass" = "required"
+
+[tool.ruff.lint.flake8-type-checking.runtime-evaluated-base-classes]
+"pydantic.BaseModel" = "required"
+
 [tool.ruff.lint.per-file-ignores]
 "docs/conf.py" = ["INP001"] # not applicable
 "python/tests/*" =[
