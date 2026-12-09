@@ -167,7 +167,7 @@ print(f"Energy: {energy:.5f} Ha")
 # %% [markdown]
 # `run()` allocates a fresh `Qureg` sized to the routine's register layout, executes it,
 # and returns the estimated phase. `phase_to_energy` converts it into an energy for the
-# chosen simulation; for Trotterisation, this rescales it by $2\pi/t$.
+# chosen simulation.
 
 # %% [markdown]
 # ## Next steps
