@@ -29,7 +29,7 @@ class IdentityStateprep:
     """
     Identity (zero-state) state preparation.
 
-    Attributes
+    Parameters
     ----------
     num_qubits : int
         Number of qubits to initialise. Must be positive.
@@ -43,7 +43,7 @@ class BitstringStateprep:
     """
     Arbitrary computational basis state preparation.
 
-    Attributes
+    Parameters
     ----------
     bitstring : tuple[{0, 1}, ...]
         Bitstring specifying the basis state to prepare.

@@ -53,8 +53,9 @@ print(paulis.num_qubits, paulis.num_words, paulis.lam)
 # ## 2. Specify the calculation
 #
 # A calculation is built from three subroutines in `quiche.algorithms`: the initial
-# state, the Hamiltonian simulation and the phase estimation. The simulation and phase estimation can be built from
-# its parameters directly, or sized for a target error with `from_error`.
+# state, the Hamiltonian simulation and the phase estimation. The simulation and phase
+# estimation can be built from its parameters directly, or sized for a target error with
+# `from_error`.
 #
 # An initial state, such as a Hartree-Fock state, can be set:
 
