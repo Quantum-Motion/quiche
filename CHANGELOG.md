@@ -35,6 +35,8 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added `outer_qrom_weights` and `encode_outer_data` to `bloqs.dfthc.encodings` to encode the weights of the outer indices as alias sampling data for the outer QROAM.
 - Added an `outer_data` field to the DFTHC bloqs to load this data into the outer QROAM, set by `from_dfthc_hamiltonian`.
 - Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
+- Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
+- Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
 
 ### Changed
 - Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
@@ -66,6 +68,12 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Updated `TextbookQPE` to return any additional ancillas in an `other_ancillas` output register instead of freeing them.
 - Updated `QPESpec.to_qualtran()` to return the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
+- Changed the `QuESTEnv` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags, replacing the positional integer flags.
+- Changed the `Qureg` constructor to take optional keyword-only `density`, `distributed`, `gpu` and `multithreaded` flags.
+- Changed `Qureg.createForcedQureg` to take an optional keyword-only `density` flag.
+- Changed the `FullStateDiagMatr` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags.
+- Changed the `KrausMap` and `SuperOp` matrix constructors to calculate their sizes from the matrices, so they no longer have to be passed in.
+- Changed `QuESTEnv.isInit` to return a `bool`.
 
 ### Deprecated
 
@@ -75,6 +83,8 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
 - Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
+- Removed `Qureg.createDensityQureg`, `Qureg.createForcedDensityQureg` and `Qureg.createCustomQureg` (use the `Qureg` constructor or `createForcedQureg` with `density=True`).
+- Removed the incorrectly bound `Qureg.initArbitraryPureState`.
 
 ### Fixed
 - Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.

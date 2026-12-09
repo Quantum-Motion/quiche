@@ -88,8 +88,9 @@ def test_quiche_quest_call(quest_env: QuESTEnv):  # noqa: ARG001
 
 
 INIT_AFTER_FAILURE = """\
+QuESTEnv()
 try:
-    QuESTEnv(0, 2, 0)
+    QuESTEnv()
 except QuESTError:
     pass
 QuESTEnv()

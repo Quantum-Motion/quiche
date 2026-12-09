@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
+#include <cmath>
+#include <cstddef>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/complex.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
@@ -40,6 +44,7 @@ using bindings::QuESTErrorHandler;
 using bindings::ResourceRegistry;
 
 namespace nb = nanobind;
+using namespace nb::literals;
 
 namespace {
 
@@ -56,6 +61,8 @@ void attemptEnvInit(const std::function<void()> &init) {
     envInitFailed = false;
 }
 
+int toIntFlag(std::optional<bool> flag) { return flag ? static_cast<int>(*flag) : -1; }
+
 } // namespace
 
 void init_quest_bindings(nb::module_ &m) {
@@ -70,36 +77,32 @@ void init_quest_bindings(nb::module_ &m) {
     // QuESTEnv still throw instead of exiting the process.
     validateconfig_setErrorHandler(QuESTErrorHandler);
 
-    // // Debug
-    // nb::module_ debug = m.def_submodule("debug");
-    // debug.def("setSeeds", checked(nb::overload_cast<vector<unsigned>>(&setSeeds)));
-    // debug.def("getSeeds", checked(nb::overload_cast<>(&getSeeds)));
-    // debug.def("setSeedsToDefault", checked(&setSeedsToDefault));
-    // debug.def("getNumSeeds", checked(&getNumSeeds));
-    // debug.def("setValidationOn", checked(&setValidationOn));
-    // debug.def("setValidationOff", checked(&setValidationOff));
-    // debug.def("setValidationEpsilonToDefault", checked(&setValidationEpsilonToDefault));
-    // debug.def("setValidationEpsilon", checked(&setValidationEpsilon));
-    // debug.def("getValidationEpsilon", checked(&getValidationEpsilon));
-    // debug.def("setMaxNumReportedItems", checked(&setMaxNumReportedItems));
-    // debug.def("setMaxNumReportedSigFigs", checked(&setMaxNumReportedSigFigs));
-    // debug.def("setNumReportedNewlines", checked(&setNumReportedNewlines));
-    // debug.def("setReportedPauliChars", checked(&setReportedPauliChars));
-    // debug.def("setReportedPauliStrStyle", checked(&setReportedPauliStrStyle));
-    // debug.def("getGpuCacheSize", checked(&getGpuCacheSize));
-    // debug.def("clearGpuCache", checked(&clearGpuCache));
-    // debug.def("getEnvironmentString", checked(&getEnvironmentString));
+    // Debug
+    quest.def("setSeeds", checked(nb::overload_cast<vector<unsigned>>(&setSeeds)), "seeds"_a);
+    quest.def("setSeedsToDefault", checked(&setSeedsToDefault));
+    quest.def("getSeeds", checked(nb::overload_cast<>(&getSeeds)));
+
+    quest.def("setValidationEpsilon", checked(&setValidationEpsilon), "epsilon"_a);
+    quest.def("setValidationEpsilonToDefault", checked(&setValidationEpsilonToDefault));
+    quest.def("getValidationEpsilon", checked(&getValidationEpsilon));
+
+    quest.def("setMaxNumReportedItems", checked(&setMaxNumReportedItems), "num_rows"_a, "num_cols"_a);
+    quest.def("setMaxNumReportedSigFigs", checked(&setMaxNumReportedSigFigs), "num_sig_figs"_a);
+    quest.def("setNumReportedNewlines", checked(&setNumReportedNewlines), "num_newlines"_a);
+    quest.def("setReportedPauliChars", checked(&setReportedPauliChars), "paulis"_a);
+    quest.def("setReportedPauliStrStyle", checked(&setReportedPauliStrStyle), "style"_a);
+
+    quest.def("getGpuCacheSize", checked(&getGpuCacheSize));
+    quest.def("clearGpuCache", checked(&clearGpuCache));
 
     // Env
     nb::class_<QuESTEnv>(quest, "QuESTEnv")
-        .def(nb::new_([] {
-            attemptEnvInit([] { initQuESTEnv(); });
-            return getQuESTEnv();
-        }))
-        .def(nb::new_([](int distrib, int gpu, int multithread) {
-            attemptEnvInit([=] { initCustomQuESTEnv(distrib, gpu, multithread); });
-            return getQuESTEnv();
-        }))
+        .def(nb::new_([](std::optional<bool> distributed, std::optional<bool> gpu, std::optional<bool> multithreaded) {
+                 attemptEnvInit(
+                     [=] { initCustomQuESTEnv(toIntFlag(distributed), toIntFlag(gpu), toIntFlag(multithreaded)); });
+                 return getQuESTEnv();
+             }),
+             nb::kw_only(), "distributed"_a = nb::none(), "gpu"_a = nb::none(), "multithreaded"_a = nb::none())
         .def_static("report", checked(&reportQuESTEnv))
         .def("__enter__", [](QuESTEnv &self) { return self; })
         .def("__exit__",
@@ -109,33 +112,40 @@ void init_quest_bindings(nb::module_ &m) {
                  return false;
              })
         .def("sync", [](QuESTEnv &) { syncQuESTEnv(); })
-        .def("isInit", [](QuESTEnv &) { return isQuESTEnvInit(); });
+        .def("isInit", [](QuESTEnv &) { return static_cast<bool>(isQuESTEnvInit()); });
 
     // PauliStr
     nb::class_<PauliStr>(quest, "PauliStr")
-        .def(nb::new_(checked(nb::overload_cast<string, vector<int>>(&getPauliStr))))
-        .def(nb::new_(checked(nb::overload_cast<string>(&getPauliStr))))
+        .def(nb::new_(checked(nb::overload_cast<string, vector<int>>(&getPauliStr))), "paulis"_a, "indices"_a)
+        .def(nb::new_(checked(nb::overload_cast<string>(&getPauliStr))), "paulis"_a)
         .def("report", checked(&reportPauliStr));
 
     // PauliStrSum
     nb::class_<CheckedResource<PauliStrSum>>(quest, "PauliStrSum")
-        .def(nb::new_(checked(nb::overload_cast<vector<PauliStr>, vector<qcomp>>(&createPauliStrSum))))
-        .def(nb::new_(checked(nb::overload_cast<string>(&createInlinePauliStrSum))))
+        .def(nb::new_(checked(nb::overload_cast<vector<PauliStr>, vector<qcomp>>(&createPauliStrSum))), "strings"_a,
+             "coeffs"_a)
+        .def(nb::new_(checked(nb::overload_cast<string>(&createInlinePauliStrSum))), "string"_a)
         .def("destroy", &CheckedResource<PauliStrSum>::destroy)
-        .def_static("fromFile", checked(nb::overload_cast<string>(&createPauliStrSumFromFile)))
-        .def_static("fromReversedFile", checked(nb::overload_cast<string>(&createPauliStrSumFromReversedFile)))
+        .def_static("fromFile", checked(nb::overload_cast<string>(&createPauliStrSumFromFile)), "filename"_a)
+        .def_static("fromReversedFile", checked(nb::overload_cast<string>(&createPauliStrSumFromReversedFile)),
+                    "filename"_a)
         .def("report", checked(&reportPauliStrSum));
 
     // Qureg
     nb::class_<CheckedResource<Qureg>>(quest, "Qureg")
-        .def(nb::new_(checked(&createQureg)))
+        .def(nb::new_(checked([](int numQubits, bool density, std::optional<bool> distributed, std::optional<bool> gpu,
+                                 std::optional<bool> multithreaded) {
+                 return createCustomQureg(numQubits, density, toIntFlag(distributed), toIntFlag(gpu),
+                                          toIntFlag(multithreaded));
+             })),
+             "num_qubits"_a, nb::kw_only(), "density"_a = false, "distributed"_a = nb::none(), "gpu"_a = nb::none(),
+             "multithreaded"_a = nb::none())
         .def("destroy", &CheckedResource<Qureg>::destroy)
 
-        // Constructors
-        .def_static("createDensityQureg", checked(&createDensityQureg))
-        .def_static("createForcedQureg", checked(&createForcedQureg))
-        .def_static("createForcedDensityQureg", checked(&createForcedDensityQureg))
-        .def_static("createCustomQureg", checked(&createCustomQureg))
+        .def_static("createForcedQureg", checked([](int numQubits, bool density) {
+                        return density ? createForcedDensityQureg(numQubits) : createForcedQureg(numQubits);
+                    }),
+                    "num_qubits"_a, nb::kw_only(), "density"_a = false)
         .def("createCloneQureg", checked(&createCloneQureg))
 
         // Initialisations
@@ -145,7 +155,7 @@ void init_quest_bindings(nb::module_ &m) {
         .def("initPureState", checked(&initPureState))
         .def("initClassicalState", checked(&initClassicalState))
         .def("initDebugState", checked(&initDebugState))
-        .def("initArbitraryPureState", checked(&initArbitraryPureState))
+        // .def("initArbitraryPureState", checked(&initArbitraryPureState))
         .def("initRandomPureState", checked(&initRandomPureState))
         .def("initRandomMixedState", checked(&initRandomMixedState))
 
@@ -471,58 +481,75 @@ void init_quest_bindings(nb::module_ &m) {
 
     // KrausMap
     nb::class_<CheckedResource<KrausMap>>(quest, "KrausMap")
-        .def(nb::new_(checked(&createKrausMap)))
-        .def(nb::new_(checked(&createInlineKrausMap)))
+        .def(nb::new_(checked(&createKrausMap)), "num_qubits"_a, "num_operators"_a)
+        .def(nb::new_(checked([](vector<vector<vector<qcomp>>> matrices) {
+                 std::size_t dim = matrices.empty() ? 0 : matrices[0].size();
+                 int numQubits = dim == 0 ? 0 : static_cast<int>(std::floor(std::log2(dim)));
+                 int numOperators = static_cast<int>(matrices.size());
+                 return createInlineKrausMap(numQubits, numOperators, matrices); // validates
+             })),
+             "matrices"_a)
         .def("destroy", &CheckedResource<KrausMap>::destroy)
-        .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)))
+        .def("set", checked(nb::overload_cast<KrausMap, vector<vector<vector<qcomp>>>>(&setKrausMap)), "matrices"_a)
         .def("report", checked(&reportKrausMap));
 
     // SuperOp
     nb::class_<CheckedResource<SuperOp>>(quest, "SuperOp")
-        .def(nb::new_(checked(&createSuperOp)))
-        .def(nb::new_(checked(&createInlineSuperOp)))
+        .def(nb::new_(checked(&createSuperOp)), "num_qubits"_a)
+        .def(nb::new_(checked([](vector<vector<qcomp>> matrix) {
+                 int numQubits = matrix.empty() ? 0 : static_cast<int>(std::floor(std::log2(matrix.size()) / 2));
+                 return createInlineSuperOp(numQubits, matrix); // validates
+             })),
+             "matrix"_a)
         .def("destroy", &CheckedResource<SuperOp>::destroy)
-        .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)))
+        .def("set", checked(nb::overload_cast<SuperOp, vector<vector<qcomp>>>(&setSuperOp)), "matrix"_a)
         .def("report", checked(&reportSuperOp));
 
     // CompMatr1
     nb::class_<CompMatr1>(quest, "CompMatr1")
-        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr1))))
+        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr1))), "matrix"_a)
         .def("report", checked(&reportCompMatr1));
 
     // CompMatr2
     nb::class_<CompMatr2>(quest, "CompMatr2")
-        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr2))))
+        .def(nb::new_(checked(nb::overload_cast<vector<vector<qcomp>>>(&getCompMatr2))), "matrix"_a)
         .def("report", checked(&reportCompMatr2));
 
     // CompMatr
     nb::class_<CheckedResource<CompMatr>>(quest, "CompMatr")
-        .def(nb::new_(checked(&createCompMatr)))
+        .def(nb::new_(checked(&createCompMatr)), "num_qubits"_a)
         .def("destroy", &CheckedResource<CompMatr>::destroy)
-        .def("set", checked(nb::overload_cast<CompMatr, vector<vector<qcomp>>>(&setCompMatr)))
+        .def("set", checked(nb::overload_cast<CompMatr, vector<vector<qcomp>>>(&setCompMatr)), "matrix"_a)
         .def("report", checked(&reportCompMatr));
 
     // DiagMatr1
     nb::class_<DiagMatr1>(quest, "DiagMatr1")
-        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr1))))
+        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr1))), "elements"_a)
         .def("report", checked(&reportDiagMatr1));
 
     // DiagMatr2
     nb::class_<DiagMatr2>(quest, "DiagMatr2")
-        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr2))))
+        .def(nb::new_(checked(nb::overload_cast<vector<qcomp>>(&getDiagMatr2))), "elements"_a)
         .def("report", checked(&reportDiagMatr2));
 
     // DiagMatr
     nb::class_<CheckedResource<DiagMatr>>(quest, "DiagMatr")
-        .def(nb::new_(checked(&createDiagMatr)))
+        .def(nb::new_(checked(&createDiagMatr)), "num_qubits"_a)
         .def("destroy", &CheckedResource<DiagMatr>::destroy)
-        .def("set", checked(nb::overload_cast<DiagMatr, vector<qcomp>>(&setDiagMatr)))
+        .def("set", checked(nb::overload_cast<DiagMatr, vector<qcomp>>(&setDiagMatr)), "elements"_a)
         .def("report", checked(&reportDiagMatr));
 
     // FullStateDiagMatr
     nb::class_<CheckedResource<FullStateDiagMatr>>(quest, "FullStateDiagMatr")
-        .def(nb::new_(checked(&createFullStateDiagMatr)))
+        .def(nb::new_(checked([](int numQubits, std::optional<bool> distributed, std::optional<bool> gpu,
+                                 std::optional<bool> multithreaded) {
+                 return createCustomFullStateDiagMatr(numQubits, toIntFlag(distributed), toIntFlag(gpu),
+                                                      toIntFlag(multithreaded));
+             })),
+             "num_qubits"_a, nb::kw_only(), "distributed"_a = nb::none(), "gpu"_a = nb::none(),
+             "multithreaded"_a = nb::none())
         .def("destroy", &CheckedResource<FullStateDiagMatr>::destroy)
-        .def("set", checked(nb::overload_cast<FullStateDiagMatr, qindex, vector<qcomp>>(&setFullStateDiagMatr)))
+        .def("set", checked(nb::overload_cast<FullStateDiagMatr, qindex, vector<qcomp>>(&setFullStateDiagMatr)),
+             "start_index"_a, "elements"_a)
         .def("report", checked(&reportFullStateDiagMatr));
 }
