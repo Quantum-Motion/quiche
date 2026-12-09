@@ -20,7 +20,7 @@ from pydantic.dataclasses import dataclass
 
 @dataclass(frozen=True)
 class QuregLayout:
-    """Contiguous set of qubit registers QuEST simulations of QPE calculations."""
+    """Contiguous set of qubit registers for QuEST simulations of QPE calculations."""
 
     num_data: PositiveInt
     num_qpe: PositiveInt

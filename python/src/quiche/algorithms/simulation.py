@@ -83,7 +83,7 @@ class Trotter(_SimulationBase):
 
     Attributes
     ----------
-    num_measurement_bases : Literal[1, 2]
+    num_measurement_bases : {1, 2}
         Trotter energies are linear in phase, so both sign and magnitude are required.
     """
 
@@ -184,7 +184,7 @@ class QDRIFT(_SimulationBase):
 
     Attributes
     ----------
-    num_measurement_bases : Literal[1, 2]
+    num_measurement_bases : {1, 2}
         QDRIFT energies are linear in phase, so both sign and magnitude are required.
     """
 
@@ -250,11 +250,11 @@ class Qubitisation(_SimulationBase):
     hamiltonian : PauliSum
         Hamiltonian to simulate.
     prep : BlockEncodingPrep
-        State preparation algorithm to use for block encoding.
+        Block encoding PREP algorithm.
 
     Attributes
     ----------
-    num_measurement_bases : Literal[1, 2]
+    num_measurement_bases : {1, 2}
         Qubitisation energies require only the magnitude of the phase.
     """
 
@@ -270,7 +270,7 @@ class Qubitisation(_SimulationBase):
 
     @property
     def num_prep_ancillas(self) -> int:
-        """Number of ancillas used to implement PREP oracle."""
+        """Number of ancillas used to implement the PREP oracle."""
         return self.prep.num_ancillas(self.num_index_ancillas)
 
     @property
@@ -290,7 +290,7 @@ class Qubitisation(_SimulationBase):
         r"""
         Construct a Qubitisation instance for a Hamiltonian given a target error.
 
-        Equivalent to the default Qubitisation constructor with a BlockEncodingPrep
+        Equivalent to the default Qubitisation constructor with a ``BlockEncodingPrep``
         instance constructed with ``from_error``.
 
         Parameters

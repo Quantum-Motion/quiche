@@ -87,7 +87,7 @@ def _hoeffding_bound(half_width: PositiveFloat, failure_prob: Probability) -> in
 
 
 class _EstimationBase(ABC):
-    """Abstract class for phase estimation algorithm interface."""
+    """Interface shared by phase estimation algorithms."""
 
     @property
     @abstractmethod
@@ -136,7 +136,7 @@ class _EstimationBase(ABC):
 @dataclass(frozen=True)
 class TextbookQPE(_EstimationBase):
     """
-    Textbook, multi-ancilla phase estimation with QFT.
+    Textbook, multi-ancilla phase estimation with inverse QFT.
 
     Parameters
     ----------

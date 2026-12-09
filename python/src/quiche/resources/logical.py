@@ -29,14 +29,14 @@ from qualtran.resource_counting.generalizers import ignore_split_join
 
 
 def logical_gate_resources(circuit: Bloq) -> GateCounts:
-    """Calculate estimated logical gate cost of a bloq."""
+    """Calculate the estimated logical gate cost of a bloq."""
     # Ignores soquet joining and splitting operations needed within Qualtran to join
     # bloqs with different signatures.
     return get_cost_value(circuit, QECGatesCost(), generalizer=[ignore_split_join])
 
 
 def logical_qubit_resources(circuit: Bloq) -> int:
-    """Calculate estimated logical qubit cost of a bloq."""
+    """Calculate the estimated logical qubit cost of a bloq."""
     # Ignores soquet joining and splitting operations needed within Qualtran to join
     # bloqs with different signatures.
     return get_cost_value(circuit, QubitCount(), generalizer=[ignore_split_join])
@@ -73,8 +73,8 @@ def logical_rotations_to_tgates(
     Raises
     ------
     ValueError
-        If ``total_error`` isn't positive.
-        If ``rotation_synthesis`` isn't one of the accepted rotation synthesis
+        If ``total_error`` isn't positive, or
+        ``rotation_synthesis`` isn't one of the accepted rotation synthesis
         algorithms.
     """
     if total_error <= 0:

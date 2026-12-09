@@ -27,7 +27,7 @@ type BlockEncodingPrep = AliasSampling | ExactRotationTree | QROMRotationTree
 
 
 class _BlockEncodingPrepBase(ABC):
-    """Interface shared by block-encoding PREP algorithms."""
+    """Interface shared by block encoding PREP algorithms."""
 
     @abstractmethod
     def num_ancillas(self, num_index_qubits: PositiveInt) -> int:
@@ -54,7 +54,7 @@ class _BlockEncodingPrepBase(ABC):
         hamiltonian_error: PositiveFloat,
     ) -> Self:
         r"""
-        Construct a block-encoding PREP instance for a Hamiltonian given a target error.
+        Construct a block encoding PREP instance for a Hamiltonian given a target error.
 
         Parameters
         ----------
@@ -133,7 +133,7 @@ class AliasSampling(_BlockEncodingPrepBase):
 
         References
         ----------
-        .. [VonBurg2021] V. Von Burg et al., 'Quantum computing enhanced computational
+        .. [VonBurg2021] V. von Burg et al., 'Quantum computing enhanced computational
            catalysis', Phys. Rev. Research, vol. 3, no. 3, p. 033055, Jul. 2021, doi:
            10.1103/PhysRevResearch.3.033055.
         """
@@ -175,7 +175,7 @@ class ExactRotationTree(_BlockEncodingPrepBase):
         hamiltonian_error: PositiveFloat,
     ) -> Self:
         r"""
-        Construct a block-encoding PREP instance for a Hamiltonian given a target error.
+        Construct a block encoding PREP instance for a Hamiltonian given a target error.
 
         Parameters
         ----------
@@ -203,7 +203,7 @@ class QROMRotationTree(_BlockEncodingPrepBase):
     Parameters
     ----------
     angle_bits : int
-        Number of bits used to represent the angle. Must be positive.
+        Number of bits used to represent each angle. Must be positive.
     """
 
     angle_bits: PositiveInt
@@ -240,7 +240,7 @@ class QROMRotationTree(_BlockEncodingPrepBase):
         hamiltonian_error: PositiveFloat,
     ) -> Self:
         r"""
-        Construct a block-encoding PREP instance for a Hamiltonian given a target error.
+        Construct a block encoding PREP instance for a Hamiltonian given a target error.
 
         Parameters
         ----------

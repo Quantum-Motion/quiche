@@ -26,7 +26,7 @@ type BinaryTuple = tuple[Literal[0, 1], ...]
 
 
 class Mapping(StrEnum):
-    """Fermion-to-Qubit mappings."""
+    """Fermion-to-qubit mappings."""
 
     BravyiKitaev = auto()
     JordanWigner = auto()

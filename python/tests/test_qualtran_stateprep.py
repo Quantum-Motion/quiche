@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests for the Qualtran implementation of stateprep algorithms."""
+"""Tests for the Qualtran implementation of state preparation algorithms."""
 
 import pytest
 from qualtran.resource_counting import QubitCount
@@ -29,7 +29,7 @@ from .qualtran_assertions import (
 
 
 class TestBitstringStatePrep:
-    """Tests for computational basis state bitstring statepreparation."""
+    """Tests for computational basis state bitstring state preparation."""
 
     bitstring = (1, 1, 0, 1, 0)
     bloq = BitstringStatePrep(bitstring)

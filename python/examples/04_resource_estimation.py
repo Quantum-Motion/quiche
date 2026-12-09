@@ -16,6 +16,7 @@
 # %% [markdown]
 # # 4. Resource estimation
 #
-# This tutorial is being updated for the new `quiche.algorithms` API. In the meantime,
-# see the [quickstart](quickstart) for an example of dispatching a `QPESpec` to the
-# Qualtran backend and estimating its logical resources.
+# > [!NOTE]
+# > This tutorial is being updated for the new `quiche.algorithms` API. In the
+# > meantime, see the [quickstart](quickstart) for an example of dispatching a
+# > `QPESpec` to the Qualtran backend and estimating its logical resources.
