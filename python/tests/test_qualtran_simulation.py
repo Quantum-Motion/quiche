@@ -22,13 +22,9 @@ import pytest
 from numpy.typing import NDArray
 from qualtran import QAny, Side
 from qualtran.resource_counting.generalizers import ignore_split_join
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-)
 from scipy.linalg import block_diag, expm
 
 from quiche.core import Pauli, PauliSum, PauliWord
-from quiche.resources import logical_qubit_resources
 from quiche.resources.bloqs import (
     QDRIFT,
     LCUBlockEncodingWrapper,
@@ -37,6 +33,11 @@ from quiche.resources.bloqs import (
     Trotterisation,
 )
 from quiche.resources.bloqs.simulation import _PauliWordRotationSequence
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
+)
 
 PHASE_BITSIZE = 5
 
@@ -78,9 +79,7 @@ class TestSelectPauliLCUWrapper:
     @pytest.mark.parametrize("controlled", [False, True])
     def test_qubit_counts(self, select: SelectPauliLCUWrapper, *, controlled: bool):
         bloq = select.controlled() if controlled else select
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestLCUBlockEncodingWrapper:
@@ -178,9 +177,7 @@ class TestLCUBlockEncodingWrapper:
         self, blockencoding: LCUBlockEncodingWrapper, *, controlled: bool
     ):
         bloq = blockencoding.controlled() if controlled else blockencoding
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestPauliWordRotation:
@@ -217,14 +214,12 @@ class TestPauliWordRotation:
     @pytest.mark.parametrize("controlled", [False, True])
     def test_bloq_counts(self, rotation: PauliWordRotation, *, controlled: bool):
         bloq = rotation.controlled() if controlled else rotation
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("controlled", [False, True])
     def test_qubit_counts(self, rotation: PauliWordRotation, *, controlled: bool):
         bloq = rotation.controlled() if controlled else rotation
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestPauliWordRotationSequence:
@@ -243,12 +238,10 @@ class TestPauliWordRotationSequence:
         return _PauliWordRotationSequence(rotations)
 
     def test_bloq_counts(self, sequence: _PauliWordRotationSequence):
-        assert_equivalent_bloq_counts(sequence, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(sequence)
 
     def test_qubit_counts(self, sequence: _PauliWordRotationSequence):
-        manual_counts = logical_qubit_resources(sequence)
-        decomp_counts = logical_qubit_resources(sequence.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(sequence)
 
 
 class TestQDRIFT:
@@ -273,14 +266,12 @@ class TestQDRIFT:
     @pytest.mark.parametrize("controlled", [False, True])
     def test_bloq_counts(self, qdrift: QDRIFT, *, controlled: bool):
         bloq = qdrift.controlled() if controlled else qdrift
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("controlled", [False, True])
     def test_qubit_counts(self, qdrift: QDRIFT, *, controlled: bool):
         bloq = qdrift.controlled() if controlled else qdrift
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)
 
     @pytest.mark.parametrize("controlled", [False, True])
     def test_analytic(self, h_small: PauliSum, *, controlled: bool):
@@ -380,12 +371,10 @@ class TestTrotterisation:
     @pytest.mark.parametrize("controlled", [False, True])
     def test_bloq_counts(self, trotter: Trotterisation, *, controlled: bool):
         bloq = trotter.controlled() if controlled else trotter
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("trotter", [1, 2, 4, 6], indirect=True)
     @pytest.mark.parametrize("controlled", [False, True])
     def test_qubit_counts(self, trotter: Trotterisation, *, controlled: bool):
         bloq = trotter.controlled() if controlled else trotter
-        manual_counts = logical_qubit_resources(bloq)
-        decomp_counts = logical_qubit_resources(bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(bloq)

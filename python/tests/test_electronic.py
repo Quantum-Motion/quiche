@@ -47,12 +47,6 @@ def factors() -> dict:
 
 
 @pytest.fixture
-def path_to_dfthc_input_data() -> str:
-    """Path to the DFTHC database test file."""
-    return str(Path(__file__).parent / "dfthc_data" / "sq_results.db")
-
-
-@pytest.fixture
 def path_to_dfthc_one_body_reference() -> str:
     """Return the path to the reference reconstructed one-body integrals."""
     return str(Path(__file__).parent / "dfthc_data" / "reconstructed_one_body.npy")

@@ -21,13 +21,8 @@ import pytest
 from qualtran.bloqs.qubitization.qubitization_walk_operator import (
     QubitizationWalkOperator,
 )
-from qualtran.resource_counting.generalizers import ignore_split_join
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-)
 
 from quiche.core import PauliSum
-from quiche.resources import logical_qubit_resources
 from quiche.resources.bloqs import (
     QDRIFT,
     IterativeQPE,
@@ -38,6 +33,11 @@ from quiche.resources.bloqs import (
     TextbookQPE,
     Trotterisation,
     TrotterLadder,
+)
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
 )
 
 PHASE_BITSIZE = 5
@@ -121,7 +121,7 @@ class TestNaiveQPE:
         mode: Literal["re", "im"],
     ):
         bloq = NaiveQPE(product_formula, mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("mode", ["re", "im"])
     def test_qubit_counts(
@@ -130,9 +130,7 @@ class TestNaiveQPE:
         mode: Literal["re", "im"],
     ):
         bloq = NaiveQPE(product_formula, mode)
-        actual = logical_qubit_resources(bloq)
-        expected = logical_qubit_resources(bloq.decompose_bloq())
-        assert actual == expected
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestKitaevQPE:
@@ -147,7 +145,7 @@ class TestKitaevQPE:
         mode: Literal["re", "im"],
     ):
         bloq = KitaevQPE(product_formula, k=k, mode=mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("k", range(4))
     @pytest.mark.parametrize("mode", ["re", "im"])
@@ -158,9 +156,7 @@ class TestKitaevQPE:
         mode: Literal["re", "im"],
     ):
         bloq = KitaevQPE(product_formula, k=k, mode=mode)
-        actual = logical_qubit_resources(bloq)
-        expected = logical_qubit_resources(bloq.decompose_bloq())
-        assert actual == expected
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestIterativeQPE:
@@ -192,7 +188,7 @@ class TestIterativeQPE:
         mode: Literal["re", "im"],
     ):
         bloq = IterativeQPE(product_formula, k=k, mode=mode)
-        assert_equivalent_bloq_counts(bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(bloq)
 
     @pytest.mark.parametrize("k", range(4))
     @pytest.mark.parametrize("mode", ["re", "im"])
@@ -203,32 +199,20 @@ class TestIterativeQPE:
         mode: Literal["re", "im"],
     ):
         bloq = IterativeQPE(product_formula, k=k, mode=mode)
-        actual = logical_qubit_resources(bloq)
-        expected = logical_qubit_resources(bloq.decompose_bloq())
-        assert actual == expected
+        assert_equivalent_qubit_counts(bloq)
 
 
 class TestTextbookQPE:
     """Test TextbookQPE class."""
 
     def test_bloq_counts_product_formula(self, textbook_product_formula: TextbookQPE):
-        assert_equivalent_bloq_counts(
-            textbook_product_formula,
-            generalizer=[ignore_split_join],
-        )
+        assert_equivalent_bloq_counts(textbook_product_formula)
 
     def test_bloq_counts_qubitised(self, textbook_qubitised: TextbookQPE):
-        assert_equivalent_bloq_counts(
-            textbook_qubitised,
-            generalizer=[ignore_split_join],
-        )
+        assert_equivalent_bloq_counts(textbook_qubitised)
 
     def test_qubit_counts_product_formula(self, textbook_product_formula: TextbookQPE):
-        actual = logical_qubit_resources(textbook_product_formula)
-        expected = logical_qubit_resources(textbook_product_formula.decompose_bloq())
-        assert actual == expected
+        assert_equivalent_qubit_counts(textbook_product_formula)
 
     def test_qubit_counts_qubitised(self, textbook_qubitised: TextbookQPE):
-        actual = logical_qubit_resources(textbook_qubitised)
-        expected = logical_qubit_resources(textbook_qubitised.decompose_bloq())
-        assert actual == expected
+        assert_equivalent_qubit_counts(textbook_qubitised)

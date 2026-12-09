@@ -24,17 +24,20 @@ from qualtran.linalg.lcu_util import preprocess_probabilities_for_reversible_sam
 
 from quiche.core.electronic import DFTHCHamiltonian
 
+OuterData = NewType("OuterData", tuple[tuple[int, int], ...])
+"""``(alt, keep)`` pairs for the outer ``QROAMClean``, indexed ``[outer_index]``."""
+
 InnerData = NewType("InnerData", tuple[tuple[int, ...], ...])
 """Packed alias words for ``InnerQROM``, indexed ``[outer_index][inner_index]``."""
 
 InnerSignData = NewType("InnerSignData", tuple[tuple[int, ...], ...])
 """Sign bits of the SF coefficients, indexed ``[outer_index][inner_index]``."""
 
-RotationData = NewType("RotationData", tuple[tuple[int, ...], ...])
-"""Packed rotation words loaded by ``RotationQROM``, indexed ``[rank][inner_index]``."""
-
 TailData = NewType("TailData", tuple[tuple[int, int], ...])
 """``(rotations, G_1)`` pairs for ``InnerQROMTail``, indexed ``[outer_index - RC]``."""
+
+RotationData = NewType("RotationData", tuple[tuple[int, ...], ...])
+"""Packed rotation words loaded by ``RotationQROM``, indexed ``[rank][inner_index]``."""
 
 
 def _as_word_table(
@@ -42,6 +45,15 @@ def _as_word_table(
 ) -> tuple[tuple[int, ...], ...]:
     """Coerce a nested iterable of integer words to nested tuples of Python integers."""
     return tuple(tuple(index(word) for word in row) for row in value)
+
+
+def as_outer_data(
+    value: Iterable[tuple[SupportsIndex, SupportsIndex]] | None,
+) -> OuterData | None:
+    """Coerce outer `alt` and `keep` values to tuples of Python integers."""
+    if value is None:
+        return None
+    return OuterData(tuple((index(alt), index(keep)) for alt, keep in value))
 
 
 def as_inner_data(
@@ -62,15 +74,6 @@ def as_inner_sign_data(
     return InnerSignData(_as_word_table(value))
 
 
-def as_rotation_data(
-    value: Iterable[Iterable[SupportsIndex]] | None,
-) -> RotationData | None:
-    """Coerce packed rotation words to nested tuples of Python integers."""
-    if value is None:
-        return None
-    return RotationData(_as_word_table(value))
-
-
 def as_tail_data(
     value: Iterable[tuple[SupportsIndex, SupportsIndex]] | None,
 ) -> TailData | None:
@@ -78,6 +81,15 @@ def as_tail_data(
     if value is None:
         return None
     return TailData(tuple((index(word), index(g_1)) for word, g_1 in value))
+
+
+def as_rotation_data(
+    value: Iterable[Iterable[SupportsIndex]] | None,
+) -> RotationData | None:
+    """Coerce packed rotation words to nested tuples of Python integers."""
+    if value is None:
+        return None
+    return RotationData(_as_word_table(value))
 
 
 def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -122,24 +134,54 @@ def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
     return np.arctan2(suffix_norm, current)
 
 
-def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
-    """
-    Compute the Givens rotation angles loaded by ``RotationQROM``.
+def outer_qrom_weights(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
+    r"""
+    Compute the weights of the outer indices that the outer QROAM alias samples.
 
-    Applies :func:`givens_angles` to the ``unit_vectors`` of a DFTHC Hamiltonian,
-    giving the basis rotation angles for every unit vector :math:`u_b^{(r)}`
-    ([Low2025]_, appendix 5B).
+    The outer state preparation (eq. (B10) of [Low2025]_) gives the outer index
+    :math:`x_o` the probability :math:`\omega_{x_o} / (2 \Lambda)`. The weights
+    :math:`\omega_{x_o}` are the squared normalisations :math:`\lambda^2` summed in
+    eqs. (B6) to (B8).
+
+    1. The SF term :math:`(r, c)`, at :math:`x_o = rC + c < RC`, has the squared
+       normalisation of eqs. (32) and (B6):
+
+       .. math::
+
+           \omega_{rC + c} = \lambda_{\mathrm{SF}, rc}^2
+           = \frac{1}{2} \left( \sum_{b=0}^{B} |w_b^{(rc)}| \right)^2,
+
+       where :math:`w_B^{(rc)}` is the identity coefficient (below eq. (24)). The
+       sum is over a row of ``inner_qrom_coefficients``.
+
+    2. The tail term :math:`j`, at :math:`x_o = RC + j`, has the squared
+       normalisations of eqs. (31), (B7) and (B8), summed over both spins:
+
+       .. math::
+
+           \omega_{RC + j} = \sum_{\sigma \in \{0, 1\}} \lambda_{G^\sigma, j}^2
+           = 2 |\varepsilon_j|,
+
+       where :math:`G` is :math:`D_1` or :math:`Q_1` and :math:`\varepsilon_j` is
+       the :math:`j`-th eigenvalue of :math:`h^{(1)'}` in descending order.
+       The spin is not part of :math:`x_o`, but is set by a separate qubit in
+       :math:`|+\rangle` ([Low2025]_, appendix B3).
+
+    The weights add up to :math:`2 \Lambda` (eq. (B9)), with :math:`\Lambda` the
+    normalisation of eq. (33). They are all non-negative. :math:`w_b^{(rc)}` are the
+    `weight_vectors` and :math:`h^{(1)'}` is the ``sos_one_body`` matrix.
 
     Parameters
     ----------
     dfthc_hamiltonian : DFTHCHamiltonian
-        A QUICHE DFTHCHamiltonian object containing the factors that
-        need to be encoded into angles.
+        A QUICHE DFTHCHamiltonian object containing the factors whose weights need
+        to be encoded into alias sampling words.
 
     Returns
     -------
     NDArray[np.float64]
-        An array of rotation (Givens) angles in radians of shape ``(R, B, N-1)``.
+        An array of non-negative weights of shape ``(R * C + N,)``, indexed
+        ``[outer_index]``, with the SF terms first.
 
     References
     ----------
@@ -147,52 +189,16 @@ def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.floa
         by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
         Oct. 2025.
     """
-    return givens_angles(dfthc_hamiltonian.unit_vectors)
+    # Step 1: row x_o = rC + c of the inner coefficients is SF term (r, c).
+    sf_norms = np.abs(inner_qrom_coefficients(dfthc_hamiltonian)).sum(axis=1)
+    sf_weights = 0.5 * sf_norms**2
 
+    # Step 2: one weight per eigenvalue, covering both spins.
+    eigenvalues, _ = _tail_eigendecomposition(dfthc_hamiltonian)
+    tail_weights = 2 * np.abs(eigenvalues)
 
-def tail_qrom_angles(
-    dfthc_hamiltonian: DFTHCHamiltonian,
-) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
-    """
-    Compute the Givens rotation angles and `G_1` bits loaded by ``InnerQROMTail``.
-
-    Applies :func:`givens_angles` to the eigenvectors of the sum-of-squares one body
-    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
-    terms and negative ones the :math:`Q_1` terms, which are flagged by
-    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
-    come first.
-
-    Parameters
-    ----------
-    dfthc_hamiltonian : DFTHCHamiltonian
-        A QUICHE DFTHCHamiltonian object containing the one body term that
-        needs to be encoded into angles.
-
-    Returns
-    -------
-    radian_angles : NDArray[np.float64]
-        An array of rotation (Givens) angles in radians of shape ``(N, N-1)``.
-    negative : NDArray[np.bool_]
-        The `G_1` bit of each term, of shape ``(N,)``.
-
-    References
-    ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
-        Oct. 2025.
-    """
-    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
-
-    # `np.eigh` sorts in ascending order, so reversing puts the D_1 terms
-    # first (eq. (B4)).
-    eigenvalues = eigenvalues[::-1]
-
-    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
-    # one vector per row.
-    eigenvectors = eigenvectors[:, ::-1].T
-
-    # `G_1` = 1 flags Q_1 terms, which have negative eigenvalues.
-    return givens_angles(eigenvectors), eigenvalues < 0
+    # The SF terms come first, then the tail terms at x_o = RC + j (p. 31).
+    return np.concatenate([sf_weights, tail_weights])
 
 
 def inner_qrom_coefficients(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
@@ -289,6 +295,115 @@ def inner_qrom_signs(dfthc_hamiltonian: DFTHCHamiltonian) -> InnerSignData:
     """
     signs = inner_qrom_coefficients(dfthc_hamiltonian) < 0
     return InnerSignData(tuple(tuple(row) for row in signs.astype(int).tolist()))
+
+
+def _tail_eigendecomposition(
+    dfthc_hamiltonian: DFTHCHamiltonian,
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    r"""
+    Diagonalise the sum-of-squares one body matrix in the order of the tail terms.
+
+    Calculate the eigenvalues and eigenvectors of the sum-of-squares one body
+    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
+    terms and negative ones the :math:`Q_1` terms, which are flagged by
+    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
+    come first.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors.
+
+    Returns
+    -------
+    eigenvalues : NDArray[np.float64]
+        The eigenvalues :math:`\varepsilon_j` in descending order, of shape ``(N,)``.
+    eigenvectors : NDArray[np.float64]
+        The eigenvectors, of shape ``(N, N)``, with row :math:`j` the eigenvector of
+        :math:`\varepsilon_j`.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
+
+    # `np.linalg.eigh` sorts in ascending order, so reversing puts the D_1 terms
+    # first (eq. (B4)).
+    eigenvalues = eigenvalues[::-1]
+
+    # Reverse eigenvectors to match. Transpose because `givens_angles` takes
+    # one vector per row.
+    eigenvectors = eigenvectors[:, ::-1].T
+
+    return eigenvalues, eigenvectors
+
+
+def tail_qrom_angles(
+    dfthc_hamiltonian: DFTHCHamiltonian,
+) -> tuple[NDArray[np.float64], NDArray[np.bool_]]:
+    """
+    Compute the Givens rotation angles and `G_1` bits loaded by ``InnerQROMTail``.
+
+    Applies :func:`givens_angles` to the eigenvectors of the sum-of-squares one body
+    matrix (eq. (26) of [Low2025]_). Non-negative eigenvalues give the :math:`D_1`
+    terms and negative ones the :math:`Q_1` terms, which are flagged by
+    `G_1` = 1 ([Low2025]_, appendix B). As in eq. (B4), the :math:`D_1` terms
+    come first.
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the one body term that
+        needs to be encoded into angles.
+
+    Returns
+    -------
+    radian_angles : NDArray[np.float64]
+        An array of rotation (Givens) angles in radians of shape ``(N, N-1)``.
+    negative : NDArray[np.bool_]
+        The `G_1` bit of each term, of shape ``(N,)``.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    eigenvalues, eigenvectors = _tail_eigendecomposition(dfthc_hamiltonian)
+
+    # `G_1` = 1 flags Q_1 terms, which have negative eigenvalues.
+    return givens_angles(eigenvectors), eigenvalues < 0
+
+
+def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float64]:
+    """
+    Compute the Givens rotation angles loaded by ``RotationQROM``.
+
+    Applies :func:`givens_angles` to the ``unit_vectors`` of a DFTHC Hamiltonian,
+    giving the basis rotation angles for every unit vector :math:`u_b^{(r)}`
+    ([Low2025]_, appendix 5B).
+
+    Parameters
+    ----------
+    dfthc_hamiltonian : DFTHCHamiltonian
+        A QUICHE DFTHCHamiltonian object containing the factors that
+        need to be encoded into angles.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        An array of rotation (Givens) angles in radians of shape ``(R, B, N-1)``.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    return givens_angles(dfthc_hamiltonian.unit_vectors)
 
 
 def quantise_angles(
@@ -409,6 +524,159 @@ def pack_integers(integer_angles: ArrayLike, num_bits: int) -> int:
     return word
 
 
+def _alias_tables(
+    weights: NDArray[np.float64],
+    num_bits_keep: int,
+    *,
+    rng: np.random.Generator | None,
+) -> tuple[NDArray[np.int64], NDArray[np.int64]]:
+    r"""
+    Build an alias table for each row of non-negative weights.
+
+    1. Spread :math:`M = L 2^{b_k}` bins over the :math:`L` entries of a row, with
+       :math:`b_k` = ``num_bits_keep``. With the cumulative fractions
+       :math:`P_i = \sum_{j < i} w_j / \sum_j w_j` and an offset :math:`u` shared
+       by the whole row, entry :math:`i` gets
+
+       .. math::
+
+            n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
+
+       bins. Every :math:`n_i \geq 0`, :math:`\sum_i n_i = M`, and each
+       :math:`n_i` is within one bin of :math:`M |c_i| / \sum_j |c_j|`. With
+       :math:`u = 1/2` the cumulative counts are rounded to the nearest bin. With
+       :math:`u` uniform in :math:`[0, 1)` the counts are unbiased,
+       :math:`\mathbb{E}[n_i] = M |c_i| / \sum_j |c_j|` ([Low2025]_, appendix D).
+
+    2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
+       from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
+       ([Qualtran]_). The counts are whole numbers adding up to :math:`M`, so
+       entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
+
+    Parameters
+    ----------
+    weights : NDArray[np.float64]
+        An array of shape ``(num_rows, L)`` containing non-negative weights, with
+        at least one non-zero entry in each row.
+    num_bits_keep : int
+        Number of bits for the keep probability.
+    rng : np.random.Generator or None
+        Random number generator for the offset of each row. If None, the offset
+        is 1/2.
+
+    Returns
+    -------
+    alt : NDArray[np.int64]
+        The alternative indices, of shape ``(num_rows, L)``.
+    keep : NDArray[np.int64]
+        The keep numerators, of shape ``(num_rows, L)``, each in
+        ``[0, 2**num_bits_keep)``.
+    """
+    num_rows, num_entries = weights.shape
+    num_bins = num_entries * 2**num_bits_keep
+
+    # Step 1: cumulative distribution of shape (num_rows, L).
+    cumulative = np.cumsum(weights, axis=1)
+    fractions = cumulative / cumulative[:, -1:]
+    offsets = np.full((num_rows, 1), 0.5) if rng is None else rng.random((num_rows, 1))
+
+    bin_edges = np.floor(fractions * num_bins + offsets)
+    bin_counts = np.diff(bin_edges, axis=1, prepend=0)
+
+    # Step 2: the alias table of each row.
+    alt = np.empty((num_rows, num_entries), dtype=np.int64)
+    keep = np.empty((num_rows, num_entries), dtype=np.int64)
+    for row, row_counts in enumerate(bin_counts):
+        alt[row], keep[row], _ = preprocess_probabilities_for_reversible_sampling(
+            row_counts.tolist(), sub_bit_precision=num_bits_keep
+        )
+    return alt, keep
+
+
+def encode_outer_data(
+    weights: ArrayLike,
+    num_bits_keep: int,
+    *,
+    rng: np.random.Generator | None = None,
+) -> OuterData:
+    r"""
+    Encode non-negative weights as the alias sampling data loaded by the outer QROAM.
+
+    The :math:`L = RC + N` weights :math:`\omega_{x_o}` of ``outer_qrom_weights``
+    are alias sampled ([Low2025]_, appendix B, step 2), with a keep register of
+    :math:`b_{k1}` = ``num_bits_keep`` bits. The bins and the alias table are built
+    as in steps 1 and 2 of :func:`encode_inner_data`, with :math:`M = L 2^{b_{k1}}`
+    bins and one offset :math:`u` for all the weights. Outer index :math:`x_o` is
+    then sampled with probability
+
+    .. math::
+
+        \tilde{p}_{x_o} = \frac{1}{M} \left( \mathrm{keep}_{x_o}
+        + \sum_{y \,:\, \mathrm{alt}_y = x_o} \left( 2^{b_{k1}} - \mathrm{keep}_y
+        \right) \right),
+
+    within :math:`1 / M` of :math:`\omega_{x_o} / \sum_y \omega_y`. The weights
+    are non-negative, so there is no sign bit, and :math:`\mathrm{alt}_{x_o}` and
+    :math:`\mathrm{keep}_{x_o}` are kept as a pair: the outer QROAM loads them into
+    separate registers.
+
+    Parameters
+    ----------
+    weights : ArrayLike
+        An array-like object of shape ``(R * C + N,)`` containing the non-negative
+        weights, as floats.
+    num_bits_keep : int
+        Number of bits for the keep probability, :math:`b_{k1}` in [Low2025]_.
+    rng : np.random.Generator, optional
+        Random number generator for unbiased rounding ([Low2025]_, appendix D).
+        If None (default), the cumulative bin counts are rounded to the nearest
+        integer.
+
+    Returns
+    -------
+    OuterData
+        ``(alt, keep)`` pairs, indexed ``[outer_index]``, with ``alt`` in
+        ``[0, R * C + N)`` and ``keep`` in ``[0, 2**num_bits_keep)``.
+
+    Raises
+    ------
+    ValueError
+        If `num_bits_keep` < 1.
+    ValueError
+        If weights are NaN or infinite.
+    ValueError
+        If any weight is negative.
+    ValueError
+        If every weight is zero.
+
+    References
+    ----------
+    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
+        by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016,
+        Oct. 2025.
+    """
+    if num_bits_keep < 1:
+        error_msg = f"`num_bits_keep` must be at least 1, got {num_bits_keep}."
+        raise ValueError(error_msg)
+
+    weights = np.asarray(weights, dtype=float)
+    if not np.all(np.isfinite(weights)):
+        error_msg = "`weights` must be finite, got NaN or infinite values."
+        raise ValueError(error_msg)
+
+    if np.any(weights < 0):
+        error_msg = "`weights` must be non-negative."
+        raise ValueError(error_msg)
+
+    if not np.any(weights):
+        error_msg = "`weights` must have a non-zero entry."
+        raise ValueError(error_msg)
+
+    # The weights form a single row, sampled with one alias table.
+    alt, keep = _alias_tables(weights[np.newaxis], num_bits_keep, rng=rng)
+    return OuterData(tuple(zip(alt[0].tolist(), keep[0].tolist(), strict=True)))
+
+
 def encode_inner_data(
     coefficients: ArrayLike,
     num_bits_keep: int,
@@ -423,24 +691,15 @@ def encode_inner_data(
     :math:`|c_i|` ([Low2025]_, appendix B, step 4), with a keep register of
     :math:`b_{k2}` = ``num_bits_keep`` bits.
 
-    1. Spread :math:`M = L 2^{b_k2}` bins over the entries. With the cumulative
-       fractions :math:`P_i = \sum_{j < i} |c_j| / \sum_j |c_j|` and an offset
-       :math:`u` shared by the whole row, entry :math:`i` gets
-
-       .. math::
-
-           n_i = \lfloor M P_{i+1} + u \rfloor - \lfloor M P_i + u \rfloor
-
-       bins. Every :math:`n_i \geq 0`, :math:`\sum_i n_i = M`, and each
-       :math:`n_i` is within one bin of :math:`M |c_i| / \sum_j |c_j|`. With
-       :math:`u = 1/2` the cumulative counts are rounded to the nearest bin. With
-       :math:`u` uniform in :math:`[0, 1)` the counts are unbiased,
-       :math:`\mathbb{E}[n_i] = M |c_i| / \sum_j |c_j|` ([Low2025]_, appendix D).
+    1. Spread :math:`M = L 2^{b_{k2}}` bins over the entries, in proportion to
+       :math:`|c_i|`. The cumulative bin counts are rounded to the nearest bin or,
+       with `rng`, at random so that the counts are unbiased ([Low2025]_,
+       appendix D). Each count is within one bin of :math:`M |c_i| / \sum_j |c_j|`.
 
     2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
        from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
-       ([Qualtran]_). The counts are whole numbers adding up to :math:`M`, so
-       entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
+       ([Qualtran]_), so that each entry is sampled with probability exactly its
+       count divided by :math:`M`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
        :math:`s_i = [c_i < 0]` (:math:`s_i = 1` if :math:`c_i < 0`,
@@ -510,71 +769,20 @@ def encode_inner_data(
         error_msg = "Each row of `coefficients` must have a non-zero entry."
         raise ValueError(error_msg)
 
-    num_rows, num_inner = coefficients.shape
-    num_bins = num_inner * 2**num_bits_keep
-
-    # Step 1: cumulative distribution of shape (R * C, B + 2).
-    cumulative = np.cumsum(np.abs(coefficients), axis=1)
-    fractions = cumulative / cumulative[:, -1:]
-    offsets = np.full((num_rows, 1), 0.5) if rng is None else rng.random((num_rows, 1))
-
-    bin_edges = np.floor(fractions * num_bins + offsets)
-    bin_counts = np.diff(bin_edges, axis=1, prepend=0)
+    # Steps 1 and 2: the alias table of each row.
+    alt, keep = _alias_tables(np.abs(coefficients), num_bits_keep, rng=rng)
 
     words = []
-    for row, row_counts in zip(coefficients, bin_counts, strict=True):
-        # Step 2: the alias table.
-        alt, keep, _ = preprocess_probabilities_for_reversible_sampling(
-            row_counts.tolist(), sub_bit_precision=num_bits_keep
-        )
-        alt = np.array(alt, dtype=np.int64)
-        keep = np.array(keep, dtype=np.int64)
-
+    for row, row_alt, row_keep in zip(coefficients, alt, keep, strict=True):
         # Step 3: sign bit d_i.
         sign = (row < 0).astype(np.int64)
-        swap_sign = sign ^ sign[alt]
+        swap_sign = sign ^ sign[row_alt]
 
         # Step 4: pack (alt, keep, d) into 1 word.
-        row_words = (alt << (num_bits_keep + 1)) | (keep << 1) | swap_sign
+        row_words = (row_alt << (num_bits_keep + 1)) | (row_keep << 1) | swap_sign
         words.append(tuple(row_words.tolist()))
 
     return InnerData(tuple(words))
-
-
-def encode_rotation_data(
-    radian_angles: ArrayLike, num_bits: int, *, rng: np.random.Generator | None = None
-) -> RotationData:
-    """
-    Encode Givens rotation angles as the words loaded by the rotation QROM.
-
-    Takes an array-like object containing radian angles as floats and quantises the
-    angles to integers, before subsequently packing the last axis into binary words.
-    The words are returned as nested tuples of Python integers, as expected by
-    ``RotationQROM``.
-
-    Parameters
-    ----------
-    radian_angles : ArrayLike
-        An array-like object containing radian angles, as floats.
-    num_bits : int
-        Number of bits used to encode each angle.
-    rng : np.random.Generator, optional
-        Random number generator for unbiased rounding ([Low2025]_, appendix D).
-        If None (default), angles are rounded to the nearest integer.
-
-    Returns
-    -------
-    RotationData
-        Packed rotation words, indexed ``[rank][inner_index]``. Each word is a Python
-        ``int`` of ``(N - 1) * num_bits`` bits, with the first angle in the most
-        significant bits.
-    """
-    integers = quantise_angles(radian_angles, num_bits, rng=rng)
-    return RotationData(
-        tuple(
-            tuple(pack_integers(angles, num_bits) for angles in row) for row in integers
-        )
-    )
 
 
 def encode_tail_data(
@@ -615,5 +823,41 @@ def encode_tail_data(
         tuple(
             (pack_integers(angles, num_bits), int(flag))
             for angles, flag in zip(integers, np.asarray(negative), strict=True)
+        )
+    )
+
+
+def encode_rotation_data(
+    radian_angles: ArrayLike, num_bits: int, *, rng: np.random.Generator | None = None
+) -> RotationData:
+    """
+    Encode Givens rotation angles as the words loaded by the rotation QROM.
+
+    Takes an array-like object containing radian angles as floats and quantises the
+    angles to integers, before subsequently packing the last axis into binary words.
+    The words are returned as nested tuples of Python integers, as expected by
+    ``RotationQROM``.
+
+    Parameters
+    ----------
+    radian_angles : ArrayLike
+        An array-like object containing radian angles, as floats.
+    num_bits : int
+        Number of bits used to encode each angle.
+    rng : np.random.Generator, optional
+        Random number generator for unbiased rounding ([Low2025]_, appendix D).
+        If None (default), angles are rounded to the nearest integer.
+
+    Returns
+    -------
+    RotationData
+        Packed rotation words, indexed ``[rank][inner_index]``. Each word is a Python
+        ``int`` of ``(N - 1) * num_bits`` bits, with the first angle in the most
+        significant bits.
+    """
+    integers = quantise_angles(radian_angles, num_bits, rng=rng)
+    return RotationData(
+        tuple(
+            tuple(pack_integers(angles, num_bits) for angles in row) for row in integers
         )
     )

@@ -96,7 +96,7 @@ CHEMICAL_ACCURACY = 1.6e-3  # Hartree
 
 # Initialise QuEST environment with multithreading disabled
 # (counterproductive with statevectors this small)
-QUEST_ENV = QuESTEnv(0, 0, 0)
+QUEST_ENV = QuESTEnv(multithreaded=False)
 
 # (QPE, simulation) combinations compared in this tutorial.
 METHODS = [

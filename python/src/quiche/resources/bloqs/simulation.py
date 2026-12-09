@@ -17,16 +17,9 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from numpy.typing import NDArray
-
-    from quiche.core.paulis import PauliSum, PauliWord
-
 from functools import cache, cached_property
 from math import ceil, copysign, log2, pi
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 import attrs
 import numpy as np
@@ -52,6 +45,7 @@ from qualtran.bloqs.basic_gates import (
     XGate,
 )
 from qualtran.bloqs.block_encoding import LCUBlockEncoding
+from qualtran.bloqs.bookkeeping import Join, Split
 from qualtran.bloqs.mcmt import And
 from qualtran.bloqs.mcmt.specialized_ctrl import (
     get_ctrl_system_1bit_cv_from_bloqs,
@@ -71,6 +65,11 @@ from qualtran.resource_counting import (
 from quiche.core import Pauli, PauliWord
 
 from .stateprep import PrepareFromStatePrep
+
+if TYPE_CHECKING:
+    from numpy.typing import NDArray
+
+    from quiche.core.paulis import PauliSum
 
 
 @attrs.frozen
@@ -395,7 +394,7 @@ class PauliWordRotation(Bloq):
         num_y = sum(pauli is Pauli.Y for pauli in self.word.paulis)
         num_cnot = 2 * (len(self.word.paulis) - 1)
 
-        bloq_counts = {}
+        bloq_counts = {Split(QAny(self.num_qubits)): 1, Join(QAny(self.num_qubits)): 1}
 
         if self.is_controlled:
             bloq_counts[CRz(self.angle)] = 1

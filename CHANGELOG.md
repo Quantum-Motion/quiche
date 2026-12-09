@@ -32,6 +32,11 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
 - Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
 - Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
+- Added `outer_qrom_weights` and `encode_outer_data` to `bloqs.dfthc.encodings` to encode the weights of the outer indices as alias sampling data for the outer QROAM.
+- Added an `outer_data` field to the DFTHC bloqs to load this data into the outer QROAM, set by `from_dfthc_hamiltonian`.
+- Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
+- Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
+- Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
 - Added `quiche.algorithms` subpackage defining state preparation (`IdentityStateprep`, `BitstringStateprep`), Hamiltonian simulation (`Trotter`, `QDRIFT`, `Qubitisation`), block encoding PREP (`AliasSampling`, `ExactRotationTree`, `QROMRotationTree`) and phase estimation (`TextbookQPE`, `IterativeQPE`, `KitaevQPE`, `NaiveQPE`) algorithms.
 - Added `from_error` constructors to define algorithms from a target error where supported (and failure probability for phase estimation).
 - Added `quiche.algorithms.simulation.max_unaliased_time` to get the largest evolution time without phase wraparound.
@@ -63,7 +68,16 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
 - Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
+- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them.
+- Updated `TextbookQPE` to return any additional ancillas in an `other_ancillas` output register instead of freeing them.
+- Updated `QPESpec.to_qualtran()` to return the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
 - Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
+- Changed the `QuESTEnv` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags, replacing the positional integer flags.
+- Changed the `Qureg` constructor to take optional keyword-only `density`, `distributed`, `gpu` and `multithreaded` flags.
+- Changed `Qureg.createForcedQureg` to take an optional keyword-only `density` flag.
+- Changed the `FullStateDiagMatr` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags.
+- Changed the `KrausMap` and `SuperOp` matrix constructors to calculate their sizes from the matrices, so they no longer have to be passed in.
+- Changed `QuESTEnv.isInit` to return a `bool`.
 - Changed `QPESpec` to take `stateprep`, `simulation` and `estimation` algorithm instances.
 - Changed `QPESpec` to no longer derive routine parameters from an error budget (use algorithm instance error constructors to build from an error budget).
 - Updated `QPESpec` to be frozen and reject incompatible estimation and simulation combinations.
@@ -84,6 +98,8 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
 - Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
 - Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
+- Removed `Qureg.createDensityQureg`, `Qureg.createForcedDensityQureg` and `Qureg.createCustomQureg` (use the `Qureg` constructor or `createForcedQureg` with `density=True`).
+- Removed the incorrectly bound `Qureg.initArbitraryPureState`.
 - Removed `PhaseEstimation` and `Simulation` enums (use the `quiche.algorithms` classes instead).
 - Removed `Errors` and `quiche.dispatch.budget` (use the algorithms' `from_error` constructors instead).
 - Removed `ElectronicHamiltonian` (use `PauliSum` instead).

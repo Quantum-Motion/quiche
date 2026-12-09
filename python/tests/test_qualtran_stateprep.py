@@ -16,15 +16,15 @@
 
 import pytest
 from qualtran.resource_counting import QubitCount
-from qualtran.resource_counting.generalizers import ignore_split_join
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-)
 
-from quiche.resources import logical_qubit_resources
-from quiche.resources.bloqs.stateprep import (
+from quiche.resources.bloqs import (
     BitstringStatePrep,
     IdentityStatePrep,
+)
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
 )
 
 
@@ -45,12 +45,10 @@ class TestBitstringStatePrep:
         assert actual == expected
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(self.bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(self.bloq)
 
     def test_qubit_counts(self):
-        manual_counts = logical_qubit_resources(self.bloq)
-        decomp_counts = logical_qubit_resources(self.bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(self.bloq)
 
 
 class TestIdentityStatePrep:
@@ -65,9 +63,7 @@ class TestIdentityStatePrep:
         assert actual == expected
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(self.bloq, generalizer=[ignore_split_join])
+        assert_equivalent_bloq_counts(self.bloq)
 
     def test_qubit_counts(self):
-        manual_counts = logical_qubit_resources(self.bloq)
-        decomp_counts = logical_qubit_resources(self.bloq.decompose_bloq())
-        assert manual_counts == decomp_counts
+        assert_equivalent_qubit_counts(self.bloq)

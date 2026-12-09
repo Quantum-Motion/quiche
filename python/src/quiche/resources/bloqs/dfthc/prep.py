@@ -29,6 +29,7 @@ from qualtran import (
 )
 from qualtran.bloqs.arithmetic import LessThanEqual
 from qualtran.bloqs.basic_gates import CZ, CSwap, Hadamard, OnEach, XGate
+from qualtran.bloqs.bookkeeping import Allocate
 from qualtran.bloqs.data_loading import QROAMClean
 from qualtran.bloqs.state_preparation import PrepareUniformSuperposition
 from qualtran.resource_counting import (
@@ -40,10 +41,12 @@ from qualtran.symbolics import bit_length
 from quiche.resources.bloqs.dfthc.encodings import (
     InnerData,
     InnerSignData,
+    OuterData,
     RotationData,
     TailData,
     as_inner_data,
     as_inner_sign_data,
+    as_outer_data,
     as_rotation_data,
     as_tail_data,
 )
@@ -152,6 +155,11 @@ class OuterPrepareDFTHC(Bloq):
     log_block_size_adjoint : int
         Log of the block size for QROAM adjoint, :math:`k_5` in [Low2025]_.
 
+    outer_data : tuple[tuple[int, int], ...] | None, optional
+        ``(alt, keep)`` pairs loaded by the outer QROAM, indexed ``[outer_index]``, as
+        encoded by ``encode_outer_data``. If None (default), placeholder data is used,
+        which is sufficient for Toffoli resource estimation.
+
     Registers
     ---------
     outer_index : QAny
@@ -198,12 +206,34 @@ class OuterPrepareDFTHC(Bloq):
     log_block_size: int
     log_block_size_adjoint: int
 
+    outer_data: OuterData | None = attrs.field(
+        default=None, repr=False, converter=as_outer_data
+    )
+
     def __attrs_post_init__(self) -> None:
-        """Validate inputs."""
+        """Validate inputs, and the length and values of the outer data."""
         if self.num_bits_amp_rotations > self.num_bits_phase_grad:
             err_msg = (
                 "Phase gradient register not large enough for number of rotation bits."
             )
+            raise ValueError(err_msg)
+
+        if self.outer_data is None:
+            return
+
+        if len(self.outer_data) != self.num_outer:
+            err_msg = (
+                f"`outer_data` must have {self.num_outer} entries indexed "
+                "[outer_index]."
+            )
+            raise ValueError(err_msg)
+
+        if any(not 0 <= alt < self.num_outer for alt, _ in self.outer_data):
+            err_msg = f"`outer_data` alt values must be in [0, {self.num_outer})."
+            raise ValueError(err_msg)
+
+        if any(not 0 <= keep < 2**self.num_bits_keep for _, keep in self.outer_data):
+            err_msg = f"`outer_data` keep values must fit in {self.num_bits_keep} bits."
             raise ValueError(err_msg)
 
     @property
@@ -250,9 +280,21 @@ class OuterPrepareDFTHC(Bloq):
     @property
     def qroam(self) -> QROAMClean:
         """QROAM loading the alias sampling data."""
-        return QROAMClean.build_from_bitsize(
-            (self.num_outer,),
-            (self.num_bits_outer, self.num_bits_keep),
+        if self.outer_data is None:
+            return QROAMClean.build_from_bitsize(
+                (self.num_outer,),
+                (self.num_bits_outer, self.num_bits_keep),
+                log_block_sizes=(self.log_block_size,),
+            )
+
+        # `outer_data` holds one (alt, keep) pair per outer index, but QROAMClean
+        # takes one array per target register, so split the pairs into two arrays.
+        alt, keep = zip(*self.outer_data, strict=True)
+        # Without explicit `target_bitsizes`, the registers shrink to fit the data.
+        return QROAMClean.build_from_data(
+            alt,
+            keep,
+            target_bitsizes=(self.num_bits_outer, self.num_bits_keep),
             log_block_sizes=(self.log_block_size,),
         )
 
@@ -274,6 +316,7 @@ class OuterPrepareDFTHC(Bloq):
             self.inequality_check: 1,
             self.cswap: 1,
             self.hadamards: 1,
+            Allocate(QBit()): 1,
         }
 
     def adjoint(self) -> Bloq:
@@ -313,7 +356,7 @@ class OuterPrepareDFTHC(Bloq):
             self.inequality_check,
             x=soqs["keep"],
             y=soqs["keep_compare_outer"],
-            target=bb.allocate(1),
+            target=bb.allocate(dtype=QBit()),
         )
 
         soqs["compare"], soqs["outer_index"], soqs["alt"] = bb.add(
@@ -360,15 +403,14 @@ class OuterPrepareDFTHCAdjoint(Bloq):
             (self.prepare.log_block_size_adjoint,)
         )
 
-    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
+    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:
         """Build call graph for OuterPrepareDFTHCAdjoint."""
-        return {
-            self.prepare.uniform_prep.adjoint(): 1,
-            self.qroam_adjoint: 1,
-            self.prepare.inequality_check.adjoint(): 1,
-            self.prepare.cswap.adjoint(): 1,
-            self.prepare.hadamards: 1,
+        counts = {
+            bloq.adjoint(): count
+            for bloq, count in self.prepare.build_call_graph(ssa).items()
         }
+        counts[self.qroam_adjoint] = counts.pop(self.prepare.qroam.adjoint())
+        return counts
 
     def adjoint(self) -> Bloq:
         """Get the state preparation undone by this unpreparation."""
@@ -629,6 +671,8 @@ class InnerPrepareDFTHC(Bloq):
             self.cswap: 1,
             self.hadamards: 1,
             CZ(): 1,
+            Allocate(QAny(self.rotations_size)): 1,
+            Allocate(QBit()): 1,
         }
 
     def adjoint(self) -> Bloq:
@@ -666,7 +710,7 @@ class InnerPrepareDFTHC(Bloq):
         soqs["rotations"] = bb.allocate(self.rotations_size)
         soqs |= bb.add_d(self.tail_qrom, **extract_soqs(self.tail_qrom, soqs))
 
-        soqs["compare"] = bb.allocate(1)
+        soqs["compare"] = bb.allocate(dtype=QBit())
 
         soqs["keep_compare_inner"] = bb.add(
             self.hadamards,
@@ -726,17 +770,15 @@ class InnerPrepareDFTHCAdjoint(Bloq):
         """Define input and/or output registers of the bloq."""
         return self.prepare.signature.adjoint()
 
-    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
+    def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:
         """Build call graph for InnerPrepareDFTHCAdjoint."""
         # The adjoints of the parts of `InnerPrepareDFTHC`, without its sign CZ.
-        return {
-            self.prepare.uniform_prep.adjoint(): 1,
-            self.prepare.qroam.adjoint(): 1,
-            self.prepare.tail_qrom.adjoint(): 1,
-            self.prepare.inequality_check.adjoint(): 1,
-            self.prepare.cswap.adjoint(): 1,
-            self.prepare.hadamards: 1,
+        counts = {
+            bloq.adjoint(): count
+            for bloq, count in self.prepare.build_call_graph(ssa).items()
         }
+        counts.pop(CZ())
+        return counts
 
     def adjoint(self) -> Bloq:
         """Get the state preparation undone by this unpreparation."""
@@ -845,7 +887,11 @@ class RotationPrepareDFTHC(Bloq):
 
     def build_call_graph(self, ssa: SympySymbolAllocator) -> BloqCountDictT:  # noqa: ARG002
         """Build call graph for RotationPrepareDFTHC."""
-        return {self.qrom: 1, XGate(): 3}
+        return {
+            self.qrom: 1,
+            XGate(): 3,
+            Allocate(QBit()): 1,
+        }
 
     def build_composite_bloq(
         self,
@@ -853,7 +899,7 @@ class RotationPrepareDFTHC(Bloq):
         **soqs: SoquetT,
     ) -> dict[str, SoquetT]:
         """Implement bloq decomposition into sub-bloqs."""
-        soqs["non_identity"] = bb.add(XGate(), q=bb.allocate(1))
+        soqs["non_identity"] = bb.add(XGate(), q=bb.allocate(dtype=QBit()))
 
         soqs["G_0"] = bb.add(XGate(), q=soqs["G_0"])
 

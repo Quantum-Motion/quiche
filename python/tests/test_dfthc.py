@@ -22,20 +22,13 @@ import pytest
 from numpy.typing import ArrayLike
 from qualtran import BloqBuilder
 from qualtran.bloqs.basic_gates import CZ
-from qualtran.resource_counting import (
-    QECGatesCost,
-    QubitCount,
-    get_bloq_callee_counts,
-    get_cost_value,
-)
-from qualtran.resource_counting.generalizers import ignore_alloc_free, ignore_split_join
+from qualtran.resource_counting import get_bloq_callee_counts
+from qualtran.resource_counting.generalizers import ignore_split_join
 from qualtran.simulation.classical_sim import ClassicalValT
-from qualtran.testing import (
-    assert_equivalent_bloq_counts,
-    assert_valid_bloq_decomposition,
-)
+from qualtran.testing import assert_valid_bloq_decomposition
 
 from quiche.core.electronic import DFTHCHamiltonian
+from quiche.io import dfthc_db
 from quiche.resources.bloqs.dfthc import (
     DFTHCBlockEncoding,
     DFTHCInnerBlockEncoding,
@@ -48,9 +41,11 @@ from quiche.resources.bloqs.dfthc import (
 )
 from quiche.resources.bloqs.dfthc.encodings import (
     encode_inner_data,
+    encode_outer_data,
     givens_angles,
     inner_qrom_coefficients,
     inner_qrom_signs,
+    outer_qrom_weights,
     pack_integers,
     quantise_angles,
     rotation_qrom_angles,
@@ -62,18 +57,25 @@ from quiche.resources.bloqs.dfthc.qrom import (
     InnerQROMTail,
     RotationQROM,
 )
-from quiche.resources.bloqs.dfthc.select import GivensLadder
+from quiche.resources.bloqs.dfthc.select import GivensLadder, RotatedMajorana
+from quiche.resources.logical import logical_gate_resources
+
+from .qualtran_assertions import (
+    assert_equivalent_bloq_counts,
+    assert_equivalent_qubit_counts,
+)
 
 # FeMoco-54 parameters, from G. H. Low et al., "Fast Quantum Simulation of Electronic
 # Structure by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016
 N = 54
 R, B, C = 10, 27, 27
-B_ROT = B_K1 = B_K2 = 15
+B_K1 = B_K2 = B_ROT = 15
 K_1 = K_4 = 2
 K_2 = K_5 = 4
 S = 7
 N_SMALL, R_SMALL, B_SMALL, C_SMALL, B_ROT_SMALL = 4, 3, 2, 2, 6
-B_K2_SMALL, K_2_SMALL = 3, 1
+B_K1_SMALL = B_K2_SMALL = 3
+K_1_SMALL = K_2_SMALL = 1
 
 RESOLUTION = 4 * np.pi / 2**N_SMALL  # The angle of the least significant bit.
 
@@ -99,6 +101,17 @@ def dummy_dfthc_hamiltonian() -> DFTHCHamiltonian:
     )
 
 
+def random_outer_data(
+    num_outer: int, num_bits_keep: int, seed: int = 0
+) -> tuple[tuple[int, int], ...]:
+    """Get random ``(alt, keep)`` pairs, indexed ``[outer_index]``."""
+    rng = random.Random(seed)  # noqa: S311 (not used for cryptography)
+    return tuple(
+        (rng.randrange(num_outer), rng.getrandbits(num_bits_keep))
+        for _ in range(num_outer)
+    )
+
+
 def random_inner_data(
     num_rc: int, num_inner: int, num_bits: int, seed: int = 0
 ) -> tuple[tuple[int, ...], ...]:
@@ -117,6 +130,16 @@ def random_sign_data(
     return random_inner_data(num_rc, num_inner, 1, seed=seed)
 
 
+def random_tail_data(
+    num_orbitals: int, num_bits: int, seed: int = 0
+) -> tuple[tuple[int, int], ...]:
+    """Get random ``(rotations, G_1)`` pairs, with words of ``num_bits`` bits."""
+    rng = random.Random(seed)  # noqa: S311 (not used for cryptography)
+    return tuple(
+        (rng.getrandbits(num_bits), rng.getrandbits(1)) for _ in range(num_orbitals)
+    )
+
+
 def random_rotation_data(
     num_ranks: int, num_bases: int, num_bits: int, seed: int = 0
 ) -> tuple[tuple[int, ...], ...]:
@@ -128,16 +151,6 @@ def random_rotation_data(
     )
 
 
-def random_tail_data(
-    num_orbitals: int, num_bits: int, seed: int = 0
-) -> tuple[tuple[int, int], ...]:
-    """Get random ``(rotations, G_1)`` pairs, with words of ``num_bits`` bits."""
-    rng = random.Random(seed)  # noqa: S311 (not used for cryptography)
-    return tuple(
-        (rng.getrandbits(num_bits), rng.getrandbits(1)) for _ in range(num_orbitals)
-    )
-
-
 def decode_rotation_data(rotation_data: tuple[tuple[int, ...], ...]) -> np.ndarray:
     """Get the angles in the rotation words, as the Givens ladder splits them up."""
     partition = GivensLadder(N, B_ROT).partition
@@ -146,6 +159,20 @@ def decode_rotation_data(rotation_data: tuple[tuple[int, ...], ...]) -> np.ndarr
     ]
     # The register of an angle holds a fraction of 4 pi.
     return np.array(values, dtype=float) * 4 * np.pi / 2**B_ROT
+
+
+def sampled_probabilities(
+    outer_data: tuple[tuple[int, int], ...], num_bits_keep: int
+) -> np.ndarray:
+    """Get the probabilities that alias sampling with the outer data gives."""
+    num_outer, num_keep = len(outer_data), 2**num_bits_keep
+    sampled = np.zeros(num_outer)
+    for outer_index, (alt, keep) in enumerate(outer_data):
+        # Index x_o is kept for `keep` of the values of sigma, and its alias is
+        # swapped in for the rest.
+        sampled[outer_index] += keep
+        sampled[alt] += num_keep - keep
+    return sampled / (num_outer * num_keep)
 
 
 def sampled_coefficients(qroam: InnerQROAM) -> np.ndarray:
@@ -181,13 +208,79 @@ class TestOuterPrepareDFTHC:
         log_block_size_adjoint=K_5,
     )
 
-    def test_decomposition(self):
-        assert_valid_bloq_decomposition(self.prep)
+    # Distinct (alt, keep) pairs, indexed [outer_index], so that misplaced pairs are
+    # detected.
+    outer_data = tuple(
+        (R_SMALL * C_SMALL + N_SMALL - 1 - x, x % 2**B_K1_SMALL)
+        for x in range(R_SMALL * C_SMALL + N_SMALL)
+    )
+    prep_with_data = OuterPrepareDFTHC(
+        num_orbitals=N_SMALL,
+        num_ranks=R_SMALL,
+        num_copies=C_SMALL,
+        num_bits_keep=B_K1_SMALL,
+        num_bits_phase_grad=B_ROT,
+        num_bits_amp_rotations=S,
+        log_block_size=K_1_SMALL,
+        log_block_size_adjoint=K_1_SMALL,
+        outer_data=outer_data,
+    )
 
-    def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+    @pytest.mark.parametrize(
+        "prep", [prep, prep_with_data], ids=["placeholder_data", "outer_data"]
+    )
+    def test_decomposition(self, prep: OuterPrepareDFTHC):
+        assert_valid_bloq_decomposition(prep)
+
+    @pytest.mark.parametrize(
+        "prep", [prep, prep_with_data], ids=["placeholder_data", "outer_data"]
+    )
+    def test_bloq_counts(self, prep: OuterPrepareDFTHC):
+        assert_equivalent_bloq_counts(prep)
+
+    def test_loads_outer_data(self):
+        cbloq = self.prep_with_data.qroam.decompose_bloq()
+        names = [reg.name for reg in cbloq.signature.rights()]
+        for outer_index, (alt, keep) in enumerate(self.outer_data):
+            loaded = dict(
+                zip(names, cbloq.call_classically(selection=outer_index), strict=True)
+            )
+            assert loaded["target0_"] == alt
+            assert loaded["target1_"] == keep
+
+    def test_data_keeps_register_widths(self):
+        # All-zero data fits in 1 bit, but the registers keep their widths.
+        zero_data = ((0, 0),) * (R_SMALL * C_SMALL + N_SMALL)
+        with_zeros = attrs.evolve(self.prep_with_data, outer_data=zero_data)
+        without_data = attrs.evolve(self.prep_with_data, outer_data=None)
+        assert with_zeros.signature == without_data.signature
+
+    @pytest.mark.parametrize(
+        ("data", "error_msg"),
+        [
+            (((0, 0),) * (R_SMALL * C_SMALL + N_SMALL - 1), "entries indexed"),
+            (
+                ((R_SMALL * C_SMALL + N_SMALL, 0),) * (R_SMALL * C_SMALL + N_SMALL),
+                "alt values must be in",
+            ),
+            (((-1, 0),) * (R_SMALL * C_SMALL + N_SMALL), "alt values must be in"),
+            (
+                ((0, 2**B_K1_SMALL),) * (R_SMALL * C_SMALL + N_SMALL),
+                "keep values must fit in",
+            ),
+            (((0, -1),) * (R_SMALL * C_SMALL + N_SMALL), "keep values must fit in"),
+        ],
+        ids=[
+            "too_few_entries",
+            "alt_too_large",
+            "negative_alt",
+            "keep_too_wide",
+            "negative_keep",
+        ],
+    )
+    def test_invalid_outer_data(self, data: tuple, error_msg: str):
+        with pytest.raises(ValueError, match=error_msg):
+            attrs.evolve(self.prep_with_data, outer_data=data)
 
 
 class TestInnerPrepareDFTHC:
@@ -209,9 +302,7 @@ class TestInnerPrepareDFTHC:
         assert_valid_bloq_decomposition(self.prep)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.prep)
 
     def test_adjoint_omits_cz(self):
         # The CZ applies the sign factor (-1)^(f d) once, in the forward preparation,
@@ -234,103 +325,7 @@ class TestRotationPrepareDFTHC:
         assert_valid_bloq_decomposition(self.prep)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.prep, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
-
-
-class TestRotationQROM:
-    """Tests for the QROM that loads the rotation words."""
-
-    qrom = RotationQROM(
-        num_orbitals=N_SMALL,
-        num_ranks=R_SMALL,
-        num_bases=B_SMALL,
-        num_bits_phase_grad=B_ROT_SMALL,
-        num_controls=1,
-        rotation_data=random_rotation_data(
-            R_SMALL, B_SMALL, (N_SMALL - 1) * B_ROT_SMALL
-        ),
-    )
-
-    def test_decomposition(self):
-        assert_valid_bloq_decomposition(self.qrom)
-
-    def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
-
-    def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
-
-    def test_loads_rotation_data(self):
-        data = tuple(
-            tuple(1000 * (r + 1) + b for b in range(B_SMALL)) for r in range(R_SMALL)
-        )
-        qrom = RotationQROM(
-            num_orbitals=N_SMALL,
-            num_ranks=R_SMALL,
-            num_bases=B_SMALL,
-            num_bits_phase_grad=B_ROT_SMALL,
-            num_controls=1,
-            rotation_data=data,
-        )
-        cbloq = qrom.decompose_bloq()
-        names = [reg.name for reg in qrom.signature.rights()]
-
-        def lookup(**registers: int) -> dict[str, ClassicalValT]:
-            return dict(zip(names, cbloq.call_classically(**registers), strict=True))
-
-        for r in range(R_SMALL):
-            for b in range(B_SMALL):
-                loaded = lookup(
-                    ctrl=1, inner_index=b, rank=r, rotations=0, non_identity=0
-                )
-                assert loaded["rotations"] == data[r][b]
-                assert loaded["non_identity"] == 0
-
-                idle = lookup(
-                    ctrl=0, inner_index=b, rank=r, rotations=0, non_identity=0
-                )
-                assert idle["rotations"] == 0
-
-        # b = B is the identity term, which flags instead of loading rotations.
-        identity = lookup(
-            ctrl=1, inner_index=B_SMALL, rank=0, rotations=0, non_identity=0
-        )
-        assert identity["rotations"] == 0
-        assert identity["non_identity"] == 1
-
-    @pytest.mark.parametrize(
-        ("data", "error_msg"),
-        [
-            (((0, 0),) * (R_SMALL - 1), "must have shape"),
-            (((0,),) * R_SMALL, "must have shape"),
-            (((2 ** ((N_SMALL - 1) * B_ROT_SMALL), 0),) * R_SMALL, "must fit in"),
-            (((-1, 0),) * R_SMALL, "must fit in"),
-        ],
-        ids=["too_few_ranks", "too_few_bases", "word_too_wide", "negative_word"],
-    )
-    def test_invalid_rotation_data(self, data: tuple, error_msg: str):
-        with pytest.raises(ValueError, match=error_msg):
-            RotationQROM(
-                num_orbitals=N_SMALL,
-                num_ranks=R_SMALL,
-                num_bases=B_SMALL,
-                num_bits_phase_grad=B_ROT_SMALL,
-                rotation_data=data,
-            )
-
-    def test_bloq_counts_without_data(self):
-        # Without data the call graph must still match the decomposition, which loads
-        # zeros with a controlled XorK rather than the `(CNOT(), 0)` placeholder.
-        assert_equivalent_bloq_counts(
-            attrs.evolve(self.qrom, rotation_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
-        )
+        assert_equivalent_bloq_counts(self.prep)
 
 
 class TestInnerQROM:
@@ -357,14 +352,10 @@ class TestInnerQROM:
         assert_valid_bloq_decomposition(self.qrom)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
 
     def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
+        assert_equivalent_qubit_counts(self.qrom)
 
     def test_loads_inner_data(self):
         cbloq = self.qrom.decompose_bloq()
@@ -439,8 +430,28 @@ class TestInnerQROM:
         # loads the rank and zero words with controlled XorKs.
         assert_equivalent_bloq_counts(
             attrs.evolve(self.qrom, inner_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
+            generalizer=[ignore_split_join],
         )
+
+
+class TestInnerQROAM:
+    """Tests for the QROAM loading the inner state preparation data."""
+
+    qroam = InnerQROAM(
+        num_orbitals=N,
+        num_ranks=R,
+        num_bases=B,
+        num_copies=C,
+        num_bits_keep=B_K2,
+        log_block_size=K_2,
+        log_block_size_adjoint=K_4,
+    )
+
+    def test_decomposition(self):
+        assert_valid_bloq_decomposition(self.qroam)
+
+    def test_bloq_counts(self):
+        assert_equivalent_bloq_counts(self.qroam)
 
 
 class TestInnerQROMTail:
@@ -459,14 +470,10 @@ class TestInnerQROMTail:
         assert_valid_bloq_decomposition(self.qrom)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.qrom, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
 
     def test_qubit_counts(self):
-        actual = get_cost_value(self.qrom, QubitCount())
-        expected = get_cost_value(self.qrom.decompose_bloq(), QubitCount())
-        assert actual == expected
+        assert_equivalent_qubit_counts(self.qrom)
 
     def test_loads_tail_data(self):
         data = tuple((1000 * (j + 1), j % 2) for j in range(N_SMALL))
@@ -527,7 +534,96 @@ class TestInnerQROMTail:
         # flips G_0 and loads zeros with controlled XorKs.
         assert_equivalent_bloq_counts(
             attrs.evolve(self.qrom, tail_data=None),
-            generalizer=[ignore_split_join, ignore_alloc_free],
+            generalizer=[ignore_split_join],
+        )
+
+
+class TestRotationQROM:
+    """Tests for the QROM that loads the rotation words."""
+
+    qrom = RotationQROM(
+        num_orbitals=N_SMALL,
+        num_ranks=R_SMALL,
+        num_bases=B_SMALL,
+        num_bits_phase_grad=B_ROT_SMALL,
+        num_controls=1,
+        rotation_data=random_rotation_data(
+            R_SMALL, B_SMALL, (N_SMALL - 1) * B_ROT_SMALL
+        ),
+    )
+
+    def test_decomposition(self):
+        assert_valid_bloq_decomposition(self.qrom)
+
+    def test_bloq_counts(self):
+        assert_equivalent_bloq_counts(self.qrom, generalizer=[ignore_split_join])
+
+    def test_qubit_counts(self):
+        assert_equivalent_qubit_counts(self.qrom)
+
+    def test_loads_rotation_data(self):
+        data = tuple(
+            tuple(1000 * (r + 1) + b for b in range(B_SMALL)) for r in range(R_SMALL)
+        )
+        qrom = RotationQROM(
+            num_orbitals=N_SMALL,
+            num_ranks=R_SMALL,
+            num_bases=B_SMALL,
+            num_bits_phase_grad=B_ROT_SMALL,
+            num_controls=1,
+            rotation_data=data,
+        )
+        cbloq = qrom.decompose_bloq()
+        names = [reg.name for reg in qrom.signature.rights()]
+
+        def lookup(**registers: int) -> dict[str, ClassicalValT]:
+            return dict(zip(names, cbloq.call_classically(**registers), strict=True))
+
+        for r in range(R_SMALL):
+            for b in range(B_SMALL):
+                loaded = lookup(
+                    ctrl=1, inner_index=b, rank=r, rotations=0, non_identity=0
+                )
+                assert loaded["rotations"] == data[r][b]
+                assert loaded["non_identity"] == 0
+
+                idle = lookup(
+                    ctrl=0, inner_index=b, rank=r, rotations=0, non_identity=0
+                )
+                assert idle["rotations"] == 0
+
+        # b = B is the identity term, which flags instead of loading rotations.
+        identity = lookup(
+            ctrl=1, inner_index=B_SMALL, rank=0, rotations=0, non_identity=0
+        )
+        assert identity["rotations"] == 0
+        assert identity["non_identity"] == 1
+
+    @pytest.mark.parametrize(
+        ("data", "error_msg"),
+        [
+            (((0, 0),) * (R_SMALL - 1), "must have shape"),
+            (((0,),) * R_SMALL, "must have shape"),
+            (((2 ** ((N_SMALL - 1) * B_ROT_SMALL), 0),) * R_SMALL, "must fit in"),
+            (((-1, 0),) * R_SMALL, "must fit in"),
+        ],
+        ids=["too_few_ranks", "too_few_bases", "word_too_wide", "negative_word"],
+    )
+    def test_invalid_rotation_data(self, data: tuple, error_msg: str):
+        with pytest.raises(ValueError, match=error_msg):
+            RotationQROM(
+                num_orbitals=N_SMALL,
+                num_ranks=R_SMALL,
+                num_bases=B_SMALL,
+                num_bits_phase_grad=B_ROT_SMALL,
+                rotation_data=data,
+            )
+
+    def test_bloq_counts_without_data(self):
+        # Without data the call graph must still match the decomposition, which loads
+        # zeros with a controlled XorK rather than the `(CNOT(), 0)` placeholder.
+        assert_equivalent_bloq_counts(
+            attrs.evolve(self.qrom, rotation_data=None), generalizer=[ignore_split_join]
         )
 
 
@@ -540,9 +636,7 @@ class TestMajorana:
         assert_valid_bloq_decomposition(self.majorana)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.majorana, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.majorana)
 
     @pytest.mark.parametrize(
         ("g_1", "expected"),
@@ -572,12 +666,10 @@ class TestGivensLadder:
         assert_valid_bloq_decomposition(self.ladder)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.ladder, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.ladder)
 
     def test_cliffords_per_rung(self):
-        cost = get_cost_value(self.ladder, QECGatesCost())
+        cost = logical_gate_resources(self.ladder)
         # Per rung: 12 explicit Cliffords, plus 9 b_rot - 8 for each of the two
         # additions into the phase gradient (Qualtran 0.7 counts).
         assert cost.clifford == (N - 1) * (12 + 2 * (9 * B_ROT - 8))
@@ -607,6 +699,18 @@ class TestGivensLadder:
         np.testing.assert_allclose(unitary / unitary[0, 0], np.eye(4), atol=1e-10)
 
 
+class TestRotatedMajorana:
+    """Tests for the rotated Majorana operator."""
+
+    rotated_majorana = RotatedMajorana(num_orbitals=N, num_bits_phase_grad=B_ROT)
+
+    def test_decomposition(self):
+        assert_valid_bloq_decomposition(self.rotated_majorana)
+
+    def test_bloq_counts(self):
+        assert_equivalent_bloq_counts(self.rotated_majorana)
+
+
 class TestSelectDFTHC:
     """Tests for the SELECT operator."""
 
@@ -616,9 +720,7 @@ class TestSelectDFTHC:
         assert_valid_bloq_decomposition(self.select)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.select, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.select)
 
 
 class TestDFTHCInnerBlockEncoding:
@@ -640,9 +742,7 @@ class TestDFTHCInnerBlockEncoding:
         assert_valid_bloq_decomposition(self.inner)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.inner, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.inner)
 
 
 class TestDFTHCBlockEncoding:
@@ -661,19 +761,18 @@ class TestDFTHCBlockEncoding:
         log_block_size_inner_adjoint=K_4,
         log_block_size_outer=K_1,
         log_block_size_outer_adjoint=K_5,
+        outer_data=random_outer_data(R * C + N, B_K1),
         inner_data=random_inner_data(R * C, B + 1, B.bit_length() + B_K2 + 1),
         sign_data=random_sign_data(R * C, B + 1),
-        rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
         tail_data=random_tail_data(N, (N - 1) * B_ROT),
+        rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
     )
 
     def test_decomposition(self):
         assert_valid_bloq_decomposition(self.block_encoding)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.block_encoding, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.block_encoding)
 
     def test_from_dfthc_hamiltonian(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
         block_encoding_from_fh = DFTHCBlockEncoding.from_dfthc_hamiltonian(
@@ -690,14 +789,29 @@ class TestDFTHCBlockEncoding:
 
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
-            "rotation_data": None,
-            "tail_data": None,
+            "outer_data": None,
             "inner_data": None,
             "sign_data": None,
+            "tail_data": None,
+            "rotation_data": None,
+            "normalisation_factor": None,
         }
         assert attrs.evolve(self.block_encoding, **no_data) == attrs.evolve(
             block_encoding_from_fh, **no_data
         )
+
+        # Alias sampling with the outer data gives the outer weights.
+        outer_data = block_encoding_from_fh.outer_data
+        assert outer_data is not None
+        weights = outer_qrom_weights(dummy_dfthc_hamiltonian)
+        np.testing.assert_allclose(
+            sampled_probabilities(outer_data, B_K1),
+            weights / weights.sum(),
+            rtol=0,
+            atol=1 / ((R * C + N) * 2**B_K1),
+        )
+        assert block_encoding_from_fh.outer_prep.outer_data == outer_data
+        assert block_encoding_from_fh.alpha == 0.5 * weights.sum()
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = block_encoding_from_fh.inner.inner_prep.qroam
@@ -711,17 +825,6 @@ class TestDFTHCBlockEncoding:
         assert qroam.qrom.inner_data == block_encoding_from_fh.inner_data
         assert qroam.qrom.sign_data == block_encoding_from_fh.sign_data
 
-        assert block_encoding_from_fh.rotation_data is not None
-        # The angles the ladder reads from the words are those of the Hamiltonian.
-        np.testing.assert_allclose(
-            np.exp(1j * decode_rotation_data(block_encoding_from_fh.rotation_data)),
-            np.exp(1j * rotation_qrom_angles(dummy_dfthc_hamiltonian)),
-            rtol=0,
-            atol=2 * np.pi / 2**B_ROT,
-        )
-        qrom = block_encoding_from_fh.inner.rotation_prep.qrom
-        assert qrom.rotation_data == block_encoding_from_fh.rotation_data
-
         # The tail words hold the eigenvector angles, paired with their G_1 bits.
         words, g_1 = zip(*block_encoding_from_fh.tail_data, strict=True)
         angles, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
@@ -734,6 +837,50 @@ class TestDFTHCBlockEncoding:
         np.testing.assert_array_equal(g_1, negative)
         tail_qrom = block_encoding_from_fh.inner.inner_prep.tail_qrom
         assert tail_qrom.tail_data == block_encoding_from_fh.tail_data
+
+        assert block_encoding_from_fh.rotation_data is not None
+        # The angles the ladder reads from the words are those of the Hamiltonian.
+        np.testing.assert_allclose(
+            np.exp(1j * decode_rotation_data(block_encoding_from_fh.rotation_data)),
+            np.exp(1j * rotation_qrom_angles(dummy_dfthc_hamiltonian)),
+            rtol=0,
+            atol=2 * np.pi / 2**B_ROT,
+        )
+        qrom = block_encoding_from_fh.inner.rotation_prep.qrom
+        assert qrom.rotation_data == block_encoding_from_fh.rotation_data
+
+    @pytest.mark.parametrize(
+        ("job_id", "normalisation"),
+        [(1, 31.27035140991211), (2, 40.79718780517578)],
+    )
+    def test_alpha(
+        self, path_to_dfthc_input_data: str, job_id: int, normalisation: float
+    ):
+        block_encoding = DFTHCBlockEncoding.from_dfthc_hamiltonian(
+            hamiltonian=dfthc_db.read(path_to_dfthc_input_data, job_id),
+            num_bits_keep_inner=B_K2,
+            num_bits_keep_outer=B_K1,
+            num_bits_phase_grad=B_ROT,
+            num_bits_amp_rotations=S,
+            log_block_size_inner=K_2,
+            log_block_size_inner_adjoint=K_4,
+            log_block_size_outer=K_1,
+            log_block_size_outer_adjoint=K_5,
+        )
+        # alpha is the normalisation Lambda of eq. (33), stored in the database.
+        np.testing.assert_allclose(block_encoding.alpha, normalisation, rtol=1e-6)
+
+    def test_alpha_without_normalisation_factor(self):
+        # Without a Hamiltonian there is no normalisation factor.
+        with pytest.raises(ValueError, match="`normalisation_factor` is not set"):
+            _ = self.block_encoding.alpha
+
+    @pytest.mark.parametrize(
+        "normalisation_factor", [0.0, -1.0, np.nan], ids=["zero", "negative", "nan"]
+    )
+    def test_invalid_normalisation_factor(self, normalisation_factor: float):
+        with pytest.raises(ValueError, match="must be positive"):
+            attrs.evolve(self.block_encoding, normalisation_factor=normalisation_factor)
 
 
 class TestDFTHCWalkOperator:
@@ -752,19 +899,18 @@ class TestDFTHCWalkOperator:
         log_block_size_inner_adjoint=K_4,
         log_block_size_outer=K_1,
         log_block_size_outer_adjoint=K_5,
+        outer_data=random_outer_data(R * C + N, B_K1),
         inner_data=random_inner_data(R * C, B + 1, B.bit_length() + B_K2 + 1),
         sign_data=random_sign_data(R * C, B + 1),
-        rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
         tail_data=random_tail_data(N, (N - 1) * B_ROT),
+        rotation_data=random_rotation_data(R, B, (N - 1) * B_ROT),
     )
 
     def test_decomposition(self):
         assert_valid_bloq_decomposition(self.walk)
 
     def test_bloq_counts(self):
-        assert_equivalent_bloq_counts(
-            self.walk, generalizer=[ignore_split_join, ignore_alloc_free]
-        )
+        assert_equivalent_bloq_counts(self.walk)
 
     def test_from_dfthc_hamiltonian(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
         walk_from_fh = DFTHCWalkOperator.from_dfthc_hamiltonian(
@@ -781,14 +927,29 @@ class TestDFTHCWalkOperator:
 
         # Apart from the data, it is the bloq built from the parameters.
         no_data = {
-            "rotation_data": None,
-            "tail_data": None,
+            "outer_data": None,
             "inner_data": None,
             "sign_data": None,
+            "tail_data": None,
+            "rotation_data": None,
+            "normalisation_factor": None,
         }
         assert attrs.evolve(self.walk, **no_data) == attrs.evolve(
             walk_from_fh, **no_data
         )
+
+        # Alias sampling with the outer data gives the outer weights.
+        outer_data = walk_from_fh.outer_data
+        assert outer_data is not None
+        weights = outer_qrom_weights(dummy_dfthc_hamiltonian)
+        np.testing.assert_allclose(
+            sampled_probabilities(outer_data, B_K1),
+            weights / weights.sum(),
+            rtol=0,
+            atol=1 / ((R * C + N) * 2**B_K1),
+        )
+        assert walk_from_fh.block_encoding.outer_prep.outer_data == outer_data
+        assert walk_from_fh.block_encoding.alpha == 0.5 * weights.sum()
 
         # Alias sampling with the words and their signs gives the SF coefficients.
         qroam = walk_from_fh.block_encoding.inner.inner_prep.qroam
@@ -802,17 +963,6 @@ class TestDFTHCWalkOperator:
         assert qroam.qrom.inner_data == walk_from_fh.inner_data
         assert qroam.qrom.sign_data == walk_from_fh.sign_data
 
-        assert walk_from_fh.rotation_data is not None
-        # The angles the ladder reads from the words are those of the Hamiltonian.
-        np.testing.assert_allclose(
-            np.exp(1j * decode_rotation_data(walk_from_fh.rotation_data)),
-            np.exp(1j * rotation_qrom_angles(dummy_dfthc_hamiltonian)),
-            rtol=0,
-            atol=2 * np.pi / 2**B_ROT,
-        )
-        qrom = walk_from_fh.block_encoding.inner.rotation_prep.qrom
-        assert qrom.rotation_data == walk_from_fh.rotation_data
-
         # The tail words hold the eigenvector angles, paired with their G_1 bits.
         words, g_1 = zip(*walk_from_fh.tail_data, strict=True)
         angles, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
@@ -825,6 +975,17 @@ class TestDFTHCWalkOperator:
         np.testing.assert_array_equal(g_1, negative)
         tail_qrom = walk_from_fh.block_encoding.inner.inner_prep.tail_qrom
         assert tail_qrom.tail_data == walk_from_fh.tail_data
+
+        assert walk_from_fh.rotation_data is not None
+        # The angles the ladder reads from the words are those of the Hamiltonian.
+        np.testing.assert_allclose(
+            np.exp(1j * decode_rotation_data(walk_from_fh.rotation_data)),
+            np.exp(1j * rotation_qrom_angles(dummy_dfthc_hamiltonian)),
+            rtol=0,
+            atol=2 * np.pi / 2**B_ROT,
+        )
+        qrom = walk_from_fh.block_encoding.inner.rotation_prep.qrom
+        assert qrom.rotation_data == walk_from_fh.rotation_data
 
 
 class TestQuantiseAngles:
@@ -948,6 +1109,40 @@ class TestPackIntegers:
             pack_integers(integers, num_bits=4)
 
 
+class TestOuterQROMWeights:
+    """Tests for the outer index weights alias sampled by the outer QROAM."""
+
+    def test_sf_weights(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        rng = np.random.default_rng(2)
+        hamiltonian = dummy_dfthc_hamiltonian.model_copy(
+            update={
+                "weight_vectors": rng.normal(size=(R, B, C)),
+                "identity_weights": rng.normal(size=(R, C)),
+            }
+        )
+        weights = outer_qrom_weights(hamiltonian)
+
+        assert weights.shape == (R * C + N,)
+        # 1/2 (|w_B| + sum_b |w_b|)^2 for each factor (r, c), eq. (32), with the
+        # identity coefficient w_B = alpha + sum_b w_b.
+        w = hamiltonian.weight_vectors
+        identity = hamiltonian.identity_weights + w.sum(axis=1)
+        expected = 0.5 * (np.abs(identity) + np.abs(w).sum(axis=1)) ** 2
+        # Flattening (R, C) puts factor (r, c) at x_o = r * C + c.
+        np.testing.assert_allclose(weights[: R * C], expected.reshape(R * C))
+
+    def test_tail_weights(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        tail_weights = outer_qrom_weights(dummy_dfthc_hamiltonian)[R * C :]
+        _, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
+        eigenvalues = np.linalg.eigvalsh(dummy_dfthc_hamiltonian.sos_one_body())
+
+        # Each tail weight is 2 |epsilon_j|, eqs. (B7) and (B8). Giving it the sign
+        # of its G_1 bit in the tail data recovers the eigenvalues in descending
+        # order, so the outer weights and the tail data agree.
+        signs = np.where(negative, -1, 1)
+        np.testing.assert_allclose(signs * tail_weights / 2, eigenvalues[::-1])
+
+
 class TestInnerQROMCoefficients:
     """Tests for the signed SF coefficients alias sampled by the inner QROM."""
 
@@ -975,6 +1170,75 @@ class TestInnerQROMCoefficients:
         np.testing.assert_allclose(actual, expected)
 
         np.testing.assert_array_equal(inner_qrom_signs(hamiltonian), coefficients < 0)
+
+
+class TestTailQROMAngles:
+    """Tests for the rotation angles and `G_1` bits loaded by the tail QROM."""
+
+    def test_d_1_first(self, dummy_dfthc_hamiltonian: DFTHCHamiltonian):
+        _, negative = tail_qrom_angles(dummy_dfthc_hamiltonian)
+
+        # The fixture has eigenvalues of both signs, so both terms are present.
+        assert negative.any()
+        assert not negative.all()
+        # G_1 = 0 (D_1) for every term before the first G_1 = 1 (Q_1), eq. (B4).
+        assert list(negative) == sorted(negative)
+
+
+class TestEncodeOuterData:
+    """Tests for encoding non-negative weights as alias sampling data."""
+
+    weights = np.random.default_rng(3).random(R_SMALL * C_SMALL + N_SMALL)
+
+    def sampled(
+        self, num_bits_keep: int, rng: np.random.Generator | None = None
+    ) -> np.ndarray:
+        """Get the probabilities that the encoded data alias samples."""
+        outer_data = encode_outer_data(self.weights, num_bits_keep, rng=rng)
+        return sampled_probabilities(outer_data, num_bits_keep)
+
+    @pytest.mark.parametrize("num_bits_keep", [3, 15])
+    def test_reproduces_weights(self, num_bits_keep: int):
+        # Each count is within one of M w / |w|_1, so each probability within a bin.
+        np.testing.assert_allclose(
+            self.sampled(num_bits_keep),
+            self.weights / self.weights.sum(),
+            rtol=0,
+            atol=1 / ((R_SMALL * C_SMALL + N_SMALL) * 2**num_bits_keep),
+        )
+
+    def test_unbiased_rounding_mean(self):
+        num_bits_keep, num_samples = 2, 300
+        rng = np.random.default_rng(0)
+        mean = np.mean(
+            [self.sampled(num_bits_keep, rng=rng) for _ in range(num_samples)], axis=0
+        )
+        # The mean is far closer to the target than one bin, 1/40 here.
+        np.testing.assert_allclose(
+            mean, self.weights / self.weights.sum(), rtol=0, atol=0.005
+        )
+
+    def test_unbiased_rounding_reproducible(self):
+        first = encode_outer_data(self.weights, 4, rng=np.random.default_rng(5))
+        second = encode_outer_data(self.weights, 4, rng=np.random.default_rng(5))
+        assert first == second
+
+    @pytest.mark.parametrize(
+        ("weights", "num_bits_keep", "error_msg"),
+        [
+            ([1.0, 2.0], 0, "must be at least 1"),
+            ([1.0, np.nan], B_K1_SMALL, "must be finite"),
+            ([1.0, np.inf], B_K1_SMALL, "must be finite"),
+            ([1.0, -2.0], B_K1_SMALL, "must be non-negative"),
+            ([0.0, 0.0], B_K1_SMALL, "must have a non-zero entry"),
+        ],
+        ids=["too_few_bits", "nan", "infinite", "negative", "zero"],
+    )
+    def test_invalid_input(
+        self, weights: list[float], num_bits_keep: int, error_msg: str
+    ):
+        with pytest.raises(ValueError, match=error_msg):
+            encode_outer_data(weights, num_bits_keep)
 
 
 class TestEncodeInnerData:
