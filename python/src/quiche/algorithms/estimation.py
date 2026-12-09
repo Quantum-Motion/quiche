@@ -406,7 +406,7 @@ class NaiveQPE(_EstimationBase):
         num_bases = simulation.num_measurement_bases
         failure_prob_per_basis = failure_prob / num_bases
 
-        angle_error = 2 * pi * phase_error
+        angle_error = min(2 * pi * phase_error, pi / 2)
         half_width = sin(angle_error) / sqrt(2) if num_bases == 2 else angle_error
         num_shots = _hoeffding_bound(half_width, failure_prob_per_basis)
 
