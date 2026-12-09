@@ -36,6 +36,9 @@ def max_unaliased_time(hamiltonian: PauliSum) -> float:
 class _SimulationBase(ABC):
     """Interface shared by Hamiltonian simulation algorithms."""
 
+    def __str__(self) -> str:
+        return type(self).__name__
+
     @property
     @abstractmethod
     def num_measurement_bases(self) -> Literal[1, 2]:
@@ -262,6 +265,10 @@ class Qubitisation(_SimulationBase):
     prep: BlockEncodingPrep
 
     num_measurement_bases: ClassVar[Literal[1, 2]] = 1
+
+    @override
+    def __str__(self) -> str:
+        return f"{type(self).__name__}({self.prep})"
 
     @property
     def num_index_ancillas(self) -> int:

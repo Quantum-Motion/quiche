@@ -89,6 +89,9 @@ def _hoeffding_bound(half_width: PositiveFloat, failure_prob: Probability) -> in
 class _EstimationBase(ABC):
     """Interface shared by phase estimation algorithms."""
 
+    def __str__(self) -> str:
+        return type(self).__name__
+
     @property
     @abstractmethod
     def num_ancillas(self) -> int:

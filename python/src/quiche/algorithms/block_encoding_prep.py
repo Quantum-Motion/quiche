@@ -29,6 +29,9 @@ type BlockEncodingPrep = AliasSampling | ExactRotationTree | QROMRotationTree
 class _BlockEncodingPrepBase(ABC):
     """Interface shared by block encoding PREP algorithms."""
 
+    def __str__(self) -> str:
+        return type(self).__name__
+
     @abstractmethod
     def num_ancillas(self, num_index_qubits: PositiveInt) -> int:
         """

@@ -33,10 +33,7 @@ class UnsupportedAlgorithmError(NotImplementedError):
     """Common error for an algorithm combination that isn't supported by a backend."""
 
     def __init__(self, spec: QPESpec, backend: type[QPESpecBackend]) -> None:
-        self.estimation = type(spec.estimation)
-        self.simulation = type(spec.simulation)
-        self.backend = backend
         super().__init__(
-            f"{self.estimation.__name__} with {self.simulation.__name__} "
-            f"not available in {self.backend.__name__}."
+            f"{spec.estimation} with {spec.simulation} not available in "
+            f"{backend.__name__}."
         )
