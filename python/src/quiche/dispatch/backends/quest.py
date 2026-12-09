@@ -95,9 +95,7 @@ _BINDING_MAP = {
 
 def get_estimation_op(spec: QPESpec, layout: QuregLayout) -> QuregOp:
     """Pattern matching and construction for QuEST phase estimation."""
-    key = (type(spec.estimation), type(spec.simulation))
-
-    binding = _BINDING_MAP.get(key)
+    binding = _BINDING_MAP.get((type(spec.estimation), type(spec.simulation)))
     if binding is None:
         raise UnsupportedAlgorithmError(spec, QuESTBackend)
 
