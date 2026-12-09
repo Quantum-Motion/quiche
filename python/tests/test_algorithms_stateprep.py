@@ -78,8 +78,8 @@ class TestBitstringStateprep:
         [
             (2, 1, "electrons must not exceed number of spin orbitals"),
             (3, 5, "must have even number of electrons"),
-            (-2, 3, "Number of electrons must be non-negative"),
-            (2, 0, "Number of spin orbitals must be positive"),
+            (-2, 3, "should be greater than or equal to 0"),
+            (2, 0, "should be greater than 0"),
         ],
     )
     def test_invalid_hf(

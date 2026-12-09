@@ -16,7 +16,7 @@
 
 from typing import Self
 
-from pydantic import PositiveInt, validate_call
+from pydantic import NonNegativeInt, PositiveInt, validate_call
 from pydantic.dataclasses import dataclass
 
 from quiche.chemistry import BinaryTuple, Mapping, get_hf_state, get_qubit_state
@@ -59,17 +59,45 @@ class BitstringStateprep:
         return cls(qubit_state)
 
     @classmethod
+    @validate_call
     def hartree_fock(
         cls,
-        num_electrons: int,
-        num_spin_orbitals: int,
+        num_electrons: NonNegativeInt,
+        num_spin_orbitals: PositiveInt,
         mapping: Mapping,
     ) -> Self:
-        """Initialise the Hartree-Fock state for a closed-shell system."""
+        """
+        Initialise the Hartree-Fock state for a closed-shell system.
+
+        The lowest ``num_electrons`` spin orbitals are occupied, and the occupation is
+        then mapped to a qubit basis state.
+
+        Parameters
+        ----------
+        num_electrons : int
+            Number of electrons. Must be even and non-negative, and must not exceed
+            ``num_spin_orbitals``.
+        num_spin_orbitals : int
+            Number of spin orbitals, and hence the length of the bitstring. Must be
+            positive.
+        mapping : Mapping
+            Fermion-to-qubit mapping used to convert the occupation into a qubit state.
+
+        Returns
+        -------
+        BitstringStateprep
+            State preparation for the mapped Hartree-Fock state.
+
+        Raises
+        ------
+        ValueError
+            If ``num_electrons`` is odd.
+            If ``num_electrons`` exceeds ``num_spin_orbitals``.
+        """
         if num_electrons % 2 != 0:
             error_msg = "Closed shell system must have even number of electrons."
             raise ValueError(error_msg)
 
-        # get_hf_state validates arguments
+        # validates that num_electrons doesn't exceed num_spin_orbitals
         occupation = get_hf_state(num_electrons, num_spin_orbitals)
         return cls.occupation(occupation, mapping)
