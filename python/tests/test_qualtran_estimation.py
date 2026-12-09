@@ -18,9 +18,7 @@ from math import ceil, log2, pi
 from typing import Literal
 
 import pytest
-from qualtran.bloqs.qubitization.qubitization_walk_operator import (
-    QubitizationWalkOperator,
-)
+from qualtran.bloqs.qubitization import QubitizationWalkOperator
 
 from quiche.core import PauliSum
 from quiche.resources.bloqs import (
