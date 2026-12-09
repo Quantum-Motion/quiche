@@ -14,19 +14,24 @@
 
 """Structures to define and dispatch phase estimation calculations."""
 
-from typing import Self
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Self
 
 from pydantic import model_validator
 from pydantic.dataclasses import dataclass
-from qualtran import CompositeBloq
 
 from quiche.algorithms import (
     EstimationAlgorithm,
     SimulationAlgorithm,
     StateprepAlgorithm,
 )
-from quiche.dispatch.backends import QPESpecBackend
-from quiche.simulation import QuESTRoutine
+
+if TYPE_CHECKING:
+    from qualtran import CompositeBloq
+
+    from quiche.dispatch.backends import QPESpecBackend
+    from quiche.simulation import QuESTRoutine
 
 
 @dataclass(frozen=True)
