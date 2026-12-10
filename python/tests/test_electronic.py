@@ -20,6 +20,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from quiche.chemistry import Mapping
 from quiche.core import SecondQuantisedHamiltonian
 from quiche.core.electronic import DFTHCHamiltonian
 from quiche.io import dfthc_db
@@ -141,6 +142,33 @@ class TestSecondQuantisedHamiltonian:
 
         assert hamiltonian.num_spatial_orbitals == norb
         assert hamiltonian.num_spin_orbitals == 2 * norb
+
+    @pytest.mark.parametrize(
+        "mapping", [Mapping.JordanWigner, Mapping.BravyiKitaev, Mapping.Parity]
+    )
+    def test_to_qubit_hamiltonian(self, mapping: Mapping):
+        core = 0.3
+        orbital_energy = -1.25
+        repulsion = 0.5
+        hamiltonian = SecondQuantisedHamiltonian(
+            one_body=np.array([[orbital_energy]]),
+            two_body=np.full((1, 1, 1, 1), repulsion),
+            num_electrons=2,
+            core_energy=core,
+        )
+
+        paulis = hamiltonian.to_qubit_hamiltonian(mapping)
+
+        actual_eigvals = np.linalg.eigvalsh(paulis.to_matrix())
+        expected_eigvals = [
+            core + 2 * orbital_energy + repulsion,
+            core + orbital_energy,
+            core + orbital_energy,
+            core,
+        ]
+
+        assert paulis.num_qubits == hamiltonian.num_spin_orbitals
+        np.testing.assert_allclose(actual_eigvals, expected_eigvals, atol=1e-12)
 
 
 class TestDFTHCHamiltonian:

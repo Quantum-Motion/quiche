@@ -17,64 +17,124 @@
 import pytest
 from qualtran import CompositeBloq
 
-from quiche.chemistry import HartreeFockState
-from quiche.core import (
-    ElectronicHamiltonian,
-    Errors,
-    Mapping,
-    PauliSum,
-    PhaseEstimation,
-    Simulation,
-)
+from quiche import algorithms
 from quiche.dispatch import QPESpec
-from quiche.dispatch.backends.qualtran import QualtranBackend
-from quiche.dispatch.backends.quest import QuESTBackend
-from quiche.simulation import QuESTRoutine
+from quiche.dispatch.backends import UnsupportedAlgorithmError
+from quiche.resources import logical_gate_resources
 
 
-@pytest.fixture
-def spec(h2: PauliSum, budget: Errors) -> QPESpec:
-    """Construct an example H2 QPESpec fixture."""
-    ham = ElectronicHamiltonian(
-        paulis=h2,
-        mapping=Mapping.JordanWigner,
-        num_electrons=2,
-    )
+class TestQPESpec:
+    """Test QPESpec class."""
 
-    hf = HartreeFockState.closed_shell(
-        num_electrons=ham.num_electrons,
-        num_spin_orbitals=ham.paulis.num_qubits,
-    )
+    def test_incompatible_stateprep_simulation(self, trotter: algorithms.Trotter):
+        stateprep = algorithms.IdentityStateprep(trotter.hamiltonian.num_qubits + 1)
+        with pytest.raises(ValueError, match="but the Hamiltonian simulation acts on"):
+            QPESpec(stateprep, trotter, algorithms.TextbookQPE(num_bits=3))
 
-    return QPESpec(
-        hamiltonian=ham,
-        state_prep=hf,
-        algorithm=PhaseEstimation.Textbook,
-        simulation=Simulation.Trotter,
-        error_budget=budget,
-        seed=3,
-    )
+    def test_incompatible_estimation_simulation(
+        self,
+        hartree_fock: algorithms.BitstringStateprep,
+        qubitisation_exact: algorithms.Qubitisation,
+        kitaev: algorithms.KitaevQPE,
+    ):
+        with pytest.raises(
+            ValueError,
+            match="requires a propagator with a signed phase",
+        ):
+            QPESpec(hartree_fock, qubitisation_exact, kitaev)
 
 
 class TestQualtranBackend:
     """Test QualtranBackend class."""
 
-    def test_generate(self, spec: QPESpec):
-        bloq = QualtranBackend().generate(spec)
+    @pytest.mark.parametrize("stateprep", ["hartree_fock", "identity"], indirect=True)
+    @pytest.mark.parametrize(
+        "simulation",
+        ["trotter", "qdrift", "qubitisation_qrom"],
+        indirect=True,
+    )
+    def test_supported(
+        self,
+        stateprep: algorithms.StateprepAlgorithm,
+        simulation: algorithms.SimulationAlgorithm,
+        textbook: algorithms.TextbookQPE,
+    ):
+        bloq = QPESpec(stateprep, simulation, textbook).to_qualtran()
         assert isinstance(bloq, CompositeBloq)
+        logical_gate_resources(bloq)
 
-    def test_to_qualtran(self, spec: QPESpec):
-        bloq = spec.to_qualtran()
-        assert isinstance(bloq, CompositeBloq)
+    @pytest.mark.parametrize(
+        ("estimation", "simulation"),
+        [
+            ("iterative", "trotter"),
+            ("kitaev", "trotter"),
+            ("naive", "qdrift"),
+            ("textbook", "qubitisation_exact"),
+            ("textbook", "qubitisation_alias"),
+        ],
+        indirect=True,
+    )
+    def test_unsupported(
+        self,
+        hartree_fock: algorithms.BitstringStateprep,
+        simulation: algorithms.SimulationAlgorithm,
+        estimation: algorithms.EstimationAlgorithm,
+    ):
+        spec = QPESpec(hartree_fock, simulation, estimation)
+        with pytest.raises(
+            UnsupportedAlgorithmError,
+            match="not available in QualtranBackend",
+        ):
+            spec.to_qualtran()
 
 
+@pytest.mark.usefixtures("quest_env")
 class TestQuESTBackend:
     """Test QuESTBackend class."""
 
-    def test_generate(self, spec: QPESpec):
-        routine = QuESTBackend().generate(spec)
-        assert isinstance(routine, QuESTRoutine)
+    @pytest.mark.parametrize("stateprep", ["hartree_fock", "identity"], indirect=True)
+    @pytest.mark.parametrize(
+        ("estimation", "simulation"),
+        [
+            ("kitaev", "trotter"),
+            ("kitaev", "qdrift"),
+            ("naive", "trotter"),
+            ("naive", "qdrift"),
+            ("textbook", "trotter"),
+            ("textbook", "qdrift"),
+            ("textbook", "qubitisation_exact"),
+        ],
+        indirect=True,
+    )
+    def test_supported(
+        self,
+        stateprep: algorithms.StateprepAlgorithm,
+        simulation: algorithms.SimulationAlgorithm,
+        estimation: algorithms.EstimationAlgorithm,
+    ):
+        phase = QPESpec(stateprep, simulation, estimation).to_quest().run()
+        assert phase is not None
+        assert -0.5 <= phase <= 0.5
 
-    def test_to_quest(self, spec: QPESpec):
-        routine = spec.to_quest()
-        assert isinstance(routine, QuESTRoutine)
+    @pytest.mark.parametrize(
+        ("estimation", "simulation"),
+        [
+            ("iterative", "trotter"),
+            ("naive", "qubitisation_exact"),
+            ("textbook", "qubitisation_qrom"),
+            ("textbook", "qubitisation_alias"),
+        ],
+        indirect=True,
+    )
+    def test_unsupported(
+        self,
+        hartree_fock: algorithms.BitstringStateprep,
+        simulation: algorithms.SimulationAlgorithm,
+        estimation: algorithms.EstimationAlgorithm,
+    ):
+        spec = QPESpec(hartree_fock, simulation, estimation)
+        with pytest.raises(
+            UnsupportedAlgorithmError,
+            match="not available in QuESTBackend",
+        ):
+            spec.to_quest()

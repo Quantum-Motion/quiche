@@ -116,6 +116,5 @@ print("1-norm of the qubit Hamiltonian:", paulis.lam)
 # used to define the sum of Pauli operators (see
 # [02_pauli_operators](./02_pauli_operators)).
 #
-# Later, we show that a `PauliSum` object can be used to define
-# `quiche.core.ElectronicHamiltonian` object with the relevant [fermion-to-qubit
-# mappings](./03_fermion_to_qubit_mappings).
+# Later, we show how to obtain a `PauliSum` from a second-quantised Hamiltonian with the
+# relevant [fermion-to-qubit mappings](./03_fermion_to_qubit_mappings).

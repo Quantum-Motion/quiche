@@ -21,7 +21,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from quiche.core import Errors, PauliSum, PauliWord
+from quiche import algorithms
+from quiche.chemistry import Mapping
+from quiche.core import PauliSum, PauliWord
 
 if TYPE_CHECKING:
     from quiche.bindings.quest_bindings import QuESTEnv
@@ -76,16 +78,91 @@ def path_to_dfthc_input_data() -> str:
 
 
 @pytest.fixture
-def budget() -> Errors:
-    """Default error budget for test cases."""
-    tot_error = 0.16
-    return Errors(
-        estimation=tot_error / 3,
-        simulation=1.0,
-        rotations=tot_error / 3,
-        state_prep=tot_error / 3,
-        overlap=1,
+def hartree_fock(h2: PauliSum) -> algorithms.BitstringStateprep:
+    """Hartree-Fock stateprep fixture for H2."""
+    return algorithms.BitstringStateprep.hartree_fock(
+        2,
+        h2.num_qubits,
+        Mapping.JordanWigner,
     )
+
+
+@pytest.fixture
+def identity(h2: PauliSum) -> algorithms.IdentityStateprep:
+    """Identity stateprep fixture for H2."""
+    return algorithms.IdentityStateprep(h2.num_qubits)
+
+
+@pytest.fixture
+def trotter(h2: PauliSum) -> algorithms.Trotter:
+    """Trotter simulation fixture for H2."""
+    return algorithms.Trotter(h2, time=0.1, order=2, num_steps=5)
+
+
+@pytest.fixture
+def qdrift(h2: PauliSum) -> algorithms.QDRIFT:
+    """QDRIFT simulation fixture for H2."""
+    return algorithms.QDRIFT(h2, time=0.1, num_samples=10, seed=3)
+
+
+@pytest.fixture
+def qubitisation_exact(h2: PauliSum) -> algorithms.Qubitisation:
+    """Qubitisation with exact rotation tree PREP fixture for H2."""
+    return algorithms.Qubitisation(h2, algorithms.ExactRotationTree())
+
+
+@pytest.fixture
+def qubitisation_qrom(h2: PauliSum) -> algorithms.Qubitisation:
+    """Qubitisation with QROM rotation tree PREP fixture for H2."""
+    return algorithms.Qubitisation(h2, algorithms.QROMRotationTree(angle_bits=5))
+
+
+@pytest.fixture
+def qubitisation_alias(h2: PauliSum) -> algorithms.Qubitisation:
+    """Qubitisation with alias sampling PREP for H2."""
+    return algorithms.Qubitisation(h2, algorithms.AliasSampling(keep_bits=3))
+
+
+@pytest.fixture
+def textbook() -> algorithms.TextbookQPE:
+    """Textbook QPE fixture."""
+    return algorithms.TextbookQPE(num_bits=3)
+
+
+@pytest.fixture
+def iterative() -> algorithms.IterativeQPE:
+    """Iterative QPE fixture."""  # ruff: ignore[non-imperative-mood]
+    return algorithms.IterativeQPE(num_rounds=3)
+
+
+@pytest.fixture
+def kitaev() -> algorithms.KitaevQPE:
+    """Kitaev QPE fixture."""
+    return algorithms.KitaevQPE(num_rounds=3, num_shots=1)
+
+
+@pytest.fixture
+def naive() -> algorithms.NaiveQPE:
+    """Naive QPE fixture."""
+    return algorithms.NaiveQPE(num_shots=1, num_bases=2)
+
+
+@pytest.fixture
+def stateprep(request: pytest.FixtureRequest) -> algorithms.StateprepAlgorithm:
+    """Fixture for named stateprep instance."""
+    return request.getfixturevalue(request.param)
+
+
+@pytest.fixture
+def simulation(request: pytest.FixtureRequest) -> algorithms.SimulationAlgorithm:
+    """Fixture for named Hamiltonian simulation instance."""
+    return request.getfixturevalue(request.param)
+
+
+@pytest.fixture
+def estimation(request: pytest.FixtureRequest) -> algorithms.EstimationAlgorithm:
+    """Fixture for named phase estimation instance."""
+    return request.getfixturevalue(request.param)
 
 
 @pytest.fixture(scope="session")

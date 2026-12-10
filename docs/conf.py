@@ -72,6 +72,8 @@ napoleon_google_docstring = False
 napoleon_numpy_docstring = True
 napoleon_use_rtype = False
 napoleon_custom_sections = [("Registers", "params_style")]
+# Sphinx is unable to disambiguate classes with same names even in different modules.
+napoleon_use_param = False
 
 # -- MyST ----------------------------------------------------------------------
 

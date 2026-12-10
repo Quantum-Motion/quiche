@@ -50,72 +50,51 @@ paulis = hamlib.parse(raw_data)
 print(paulis.num_qubits, paulis.num_words, paulis.lam)
 
 # %% [markdown]
-# Pairing the sum with the electron count and the relevant fermion-to-qubit mapping one
-# can define an {py:class}`~quiche.core.electronic.ElectronicHamiltonian`.
+# ## 2. Specify the calculation
+#
+# A calculation is built from three subroutines in `quiche.algorithms`: the initial
+# state, the Hamiltonian simulation and the phase estimation. The simulation and phase
+# estimation can be built from its parameters directly, or sized for a target error with
+# `from_error`.
+#
+# An initial state, such as a Hartree-Fock state, can be set:
 
 # %%
-from quiche.core import ElectronicHamiltonian, Mapping
+from quiche.algorithms import BitstringStateprep
+from quiche.chemistry import Mapping
 
-ham = ElectronicHamiltonian(
+hf = BitstringStateprep.hartree_fock(
     num_electrons=2,
-    paulis=paulis,
+    num_spin_orbitals=4,
     mapping=Mapping.JordanWigner,
 )
 
 # %% [markdown]
-# ## 2. Set an error budget
-#
-# Every approximate method in the calculation draws on an
-# {py:class}`~quiche.core.errors.Errors` budget. Using it, QUICHE derives all relevant
-# parameters, such as ancilla counts, number of Trotter steps, QDRIFT repetitions, and
-# so on.
+# Qubitisation is sized for a Hamiltonian error of 10 mHa, and textbook QPE for a
+# further 10 mHa with a 10% failure probability. Phase estimation takes the simulation
+# as input, since converting an energy error into a phase error depends on it.
 
 # %%
-from quiche.core import Errors
+from quiche.algorithms import QROMRotationTree, Qubitisation, TextbookQPE
 
-error = Errors(
-    estimation=1e-1,
-    simulation=1e-2,
-    rotations=1e-3,
-    state_prep=1e-3,
-    overlap=0.9,
+qubitisation = Qubitisation.from_error(paulis, QROMRotationTree, hamiltonian_error=1e-2)
+textbook = TextbookQPE.from_error(
+    qubitisation,
+    hamiltonian_error=1e-2,
+    failure_prob=0.1,
 )
-
-# %% [markdown]
-# ## 3. Specify the calculation
-#
-# An initial state for the phase estimation calculation, such as a Hartree-Fock state,
-# can be set:
-# %%
-from quiche.chemistry import HartreeFockState
-
-hf = HartreeFockState.closed_shell(num_electrons=2, num_spin_orbitals=4)
-
-# %% [markdown]
-# and the specific algorithms for Hamiltonian simulation and phase estimation can be
-# picked:
-# %%
-from quiche.core import PhaseEstimation, Simulation
-
-phase_estimation = PhaseEstimation.Textbook
-ham_simulation = Simulation.Qubitised
 
 # %% [markdown]
 # {py:class}`~quiche.dispatch.qpespec.QPESpec` brings everything together defining the
 # complete phase estimation calculation.
+
 # %%
 from quiche.dispatch import QPESpec
 
-spec = QPESpec(
-    hamiltonian=ham,
-    state_prep=hf,
-    algorithm=phase_estimation,
-    simulation=ham_simulation,
-    error_budget=error,
-)
+spec = QPESpec(hf, qubitisation, textbook)
 
 # %% [markdown]
-# ## 4. Estimate resources
+# ## 3. Estimate resources
 #
 # {py:class}`~quiche.dispatch.backends.qualtran.QualtranBackend` compiles the algorithm
 # into a Qualtran
@@ -131,13 +110,13 @@ print("Qubit count:", logical_qubit_resources(bloq))
 print("Logical resources:", logical_gate_resources(bloq))
 
 # %% [markdown]
-# Rotations can be converted into T gates at a synthesis cost implied by the budget:
+# Rotations can be converted into T gates for a given total synthesis error:
 
 # %%
 from quiche.resources.logical import logical_rotations_to_tgates
 
 gates = logical_gate_resources(bloq)
-print(logical_rotations_to_tgates(gates, error, rotation_synthesis="direct"))
+print(logical_rotations_to_tgates(gates, total_error=1e-3, rotation_synthesis="direct"))
 
 # %% [markdown]
 # The algorithm can also be visualised by drawing the `bloq`. Note that this requires
@@ -156,39 +135,39 @@ show_bloq(bloq)
 show_bloq(bloq.flatten_once())
 
 # %% [markdown]
-# ## 5. Simulate
+# ## 4. Simulate
 #
 # Similarly, {py:class}`~quiche.dispatch.backends.quest.QuESTBackend` generates a
 # {py:class}`~quiche.simulation.routine.QuESTRoutine` from a QPE specification, for
 # QuEST to execute.
 
 # %%
-from math import pi
-
+from quiche.algorithms import KitaevQPE, Trotter
+from quiche.algorithms.simulation import max_unaliased_time
 from quiche.bindings.quest_bindings import QuESTEnv
 
-spec = QPESpec(
-    hamiltonian=ham,
-    state_prep=hf,
-    algorithm=PhaseEstimation.Kitaev,
-    simulation=Simulation.Trotter,
-    error_budget=error,
+trotter = Trotter.from_error(
+    paulis,
+    time=max_unaliased_time(paulis),
+    order=2,
+    hamiltonian_error=1e-2,
 )
+kitaev = KitaevQPE.from_error(trotter, hamiltonian_error=1e-2, failure_prob=0.1)
 
-routine = spec.to_quest()
+routine = QPESpec(hf, trotter, kitaev).to_quest()
 
 with QuESTEnv():
     phase = routine.run()
 
-energy = phase * (2 * pi / spec.time)
+energy = trotter.phase_to_energy(phase)
 
 print(f"Phase: {phase:.5f}")
 print(f"Energy: {energy:.5f} Ha")
 
 # %% [markdown]
 # `run()` allocates a fresh `Qureg` sized to the routine's register layout, executes it,
-# and returns the estimated phase. Because the propagator is simulated for a time
-# `spec.time`, the phase is rescaled by `2 * pi / spec.time` to recover an energy.
+# and returns the estimated phase. `phase_to_energy` converts it into an energy for the
+# chosen simulation.
 
 # %% [markdown]
 # ## Next steps

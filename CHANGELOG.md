@@ -37,6 +37,10 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
 - Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
 - Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
+- Added `quiche.algorithms` subpackage defining state preparation (`IdentityStateprep`, `BitstringStateprep`), Hamiltonian simulation (`Trotter`, `QDRIFT`, `Qubitisation`), block encoding PREP (`AliasSampling`, `ExactRotationTree`, `QROMRotationTree`) and phase estimation (`TextbookQPE`, `IterativeQPE`, `KitaevQPE`, `NaiveQPE`) algorithms.
+- Added `from_error` constructors to define algorithms from a target error where supported (and failure probability for phase estimation).
+- Added `quiche.algorithms.simulation.max_unaliased_time` to get the largest evolution time without phase wraparound.
+- Added `NaiveQPE` with `Trotter` and `QDRIFT` to the QuEST backend.
 
 ### Changed
 - Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
@@ -74,6 +78,17 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Changed the `FullStateDiagMatr` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags.
 - Changed the `KrausMap` and `SuperOp` matrix constructors to calculate their sizes from the matrices, so they no longer have to be passed in.
 - Changed `QuESTEnv.isInit` to return a `bool`.
+- Changed `QPESpec` to take `stateprep`, `simulation` and `estimation` algorithm instances.
+- Changed `QPESpec` to no longer derive routine parameters from an error budget (use algorithm instance error constructors to build from an error budget).
+- Updated `QPESpec` to be frozen and reject incompatible estimation and simulation combinations.
+- Changed `QPESpec.to_qualtran` and `QPESpec.to_quest` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
+- Moved `Mapping` from `quiche.core` to `quiche.chemistry`.
+- Changed `SecondQuantisedHamiltonian.to_qubit_hamiltonian` to return a `PauliSum`.
+- Changed `get_hf_state`'s argument order to `num_electrons, num_spin_orbitals`.
+- Changed `get_hf_state`, `get_jw_state`, `get_parity_state`, `get_bk_state` and `get_qubit_state` to return tuples rather than NumPy arrays.
+- Changed `logical_rotations_to_tgates` to take a `total_error` rather than `Errors`, and to round T gates per rotation up rather than down.
+- Renamed the `quiche.resources.bloqs.state_prep` module to `stateprep`.
+- Renamed `QuregLayout`'s `num_index` and `index` to `num_simulation` and `simulation`.
 
 ### Deprecated
 
@@ -85,6 +100,10 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
 - Removed `Qureg.createDensityQureg`, `Qureg.createForcedDensityQureg` and `Qureg.createCustomQureg` (use the `Qureg` constructor or `createForcedQureg` with `density=True`).
 - Removed the incorrectly bound `Qureg.initArbitraryPureState`.
+- Removed `PhaseEstimation` and `Simulation` enums (use the `quiche.algorithms` classes instead).
+- Removed `Errors` and `quiche.dispatch.budget` (use the algorithms' `from_error` constructors instead).
+- Removed `ElectronicHamiltonian` (use `PauliSum` instead).
+- Removed `HartreeFockState` (use `BitstringStateprep.hartree_fock` instead).
 
 ### Fixed
 - Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.

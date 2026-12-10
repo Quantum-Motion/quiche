@@ -26,13 +26,14 @@
 # %% [markdown]
 # ## 5.1. Methods available in the QuEST backend
 #
-# The QuEST backend supports two phase estimation algorithms:
+# This tutorial compares two of the phase estimation algorithms supported by the QuEST
+# backend:
 #
-# - **Textbook QPE** (`PhaseEstimation.Textbook`): Uses a register of $m$ ancilla
+# - **Textbook QPE** (`TextbookQPE`): Uses a register of $m$ ancilla
 # qubits, applies controlled $U^{2^k}$ from the $k$-th ancilla, and reads out the phase
 # with an inverse quantum Fourier transform. We take the most likely outcome of the
 # ancilla register.
-# - **Kitaev QPE** (`PhaseEstimation.Kitaev`): Uses a single ancilla qubit and estimates
+# - **Kitaev QPE** (`KitaevQPE`): Uses a single ancilla qubit and estimates
 # the phase one bit at a time over $m$ rounds, from the expectation values $\langle X
 # \rangle$ and $\langle Y \rangle$ of the ancilla. It applies the same controlled
 # $U^{2^k}$ operations as textbook QPE, but needs $m - 1$ fewer qubits.
@@ -55,15 +56,14 @@
 # We use the minimal-basis hydrogen molecule ($\mathrm{H}_2$, 2 spatial orbitals, 4
 # qubits) from [01_loading_hamiltonians.py](01_loading_hamiltonians), generated using
 # ORCA with the STO-3G basis set, as our test system, with the Jordan-Wigner mapping and
-# the Hartree-Fock (HF) initial state. We compare all five (QPE, simulation)
-# combinations supported by the QuEST backend.
+# the Hartree-Fock (HF) initial state. We compare five (QPE, simulation) combinations
+# supported by the QuEST backend.
 #
 # A state-vector simulation stores $2^n$ complex amplitudes for $n$ qubits, so the cost
 # grows quickly with the number of qubits and gates. We therefore keep the number of
 # phase bits small in order to keep this tutorial quick.
 
 # %%
-from math import cos, pi
 from typing import Any
 
 import matplotlib.pyplot as plt
@@ -72,15 +72,21 @@ import pandas as pd
 from matplotlib.figure import Figure
 
 from quiche import QPESpec
-from quiche.bindings.quest_bindings import QuESTEnv
-from quiche.chemistry import HartreeFockState, get_jw_state
-from quiche.core import (
-    ElectronicHamiltonian,
-    Errors,
-    Mapping,
-    PhaseEstimation,
-    Simulation,
+from quiche.algorithms import (
+    QDRIFT,
+    BitstringStateprep,
+    EstimationAlgorithm,
+    ExactRotationTree,
+    KitaevQPE,
+    Qubitisation,
+    SimulationAlgorithm,
+    TextbookQPE,
+    Trotter,
 )
+from quiche.algorithms.simulation import max_unaliased_time
+from quiche.bindings.quest_bindings import QuESTEnv
+from quiche.chemistry import Mapping
+from quiche.core import PauliSum
 from quiche.io import fcidump
 
 # Fixed settings for the whole study.
@@ -92,27 +98,19 @@ CHEMICAL_ACCURACY = 1.6e-3  # Hartree
 # (counterproductive with statevectors this small)
 QUEST_ENV = QuESTEnv(multithreaded=False)
 
-# (QPE, simulation) combinations supported by the QuEST backend.
+# (QPE, simulation) combinations compared in this tutorial.
 METHODS = [
-    (PhaseEstimation.Textbook, Simulation.Trotter),
-    (PhaseEstimation.Textbook, Simulation.QDRIFT),
-    (PhaseEstimation.Textbook, Simulation.Qubitised),
-    (PhaseEstimation.Kitaev, Simulation.Trotter),
-    (PhaseEstimation.Kitaev, Simulation.QDRIFT),
+    (TextbookQPE, Trotter),
+    (TextbookQPE, QDRIFT),
+    (TextbookQPE, Qubitisation),
+    (KitaevQPE, Trotter),
+    (KitaevQPE, QDRIFT),
 ]
 
 # Colour and marker by simulation method, line style by QPE algorithm.
-COLORS = {
-    Simulation.Trotter.value: "tab:blue",
-    Simulation.QDRIFT.value: "tab:orange",
-    Simulation.Qubitised.value: "tab:green",
-}
-MARKERS = {
-    Simulation.Trotter.value: "o",
-    Simulation.QDRIFT.value: "s",
-    Simulation.Qubitised.value: "^",
-}
-LINESTYLES = {PhaseEstimation.Textbook.value: "-", PhaseEstimation.Kitaev.value: "--"}
+COLORS = {Trotter: "tab:blue", QDRIFT: "tab:orange", Qubitisation: "tab:green"}
+MARKERS = {Trotter: "o", QDRIFT: "s", Qubitisation: "^"}
+LINESTYLES = {TextbookQPE: "-", KitaevQPE: "--"}
 
 # %%
 # Load the H2 Hamiltonian (ORCA, STO-3G) and map it to qubits.
@@ -132,14 +130,22 @@ FCIDUMP = """
 
 sq_ham = fcidump.parse(FCIDUMP)
 h2 = sq_ham.to_qubit_hamiltonian(mapping=MAPPING)
-h2_hf = HartreeFockState.closed_shell(
+h2_hf = BitstringStateprep.hartree_fock(
     num_electrons=sq_ham.num_electrons,
-    num_spin_orbitals=h2.paulis.num_qubits,
+    num_spin_orbitals=h2.num_qubits,
+    mapping=MAPPING,
 )
 
-print("Number of qubits:", h2.paulis.num_qubits)
-print("Number of Pauli terms:", h2.paulis.num_words)
-print("1-norm:", h2.paulis.lam)
+print("Number of qubits:", h2.num_qubits)
+print("Number of Pauli terms:", h2.num_words)
+print("1-norm:", h2.lam)
+
+time = max_unaliased_time(h2)
+SIMULATIONS = {
+    Trotter: Trotter(h2, time, order=2, num_steps=50),
+    QDRIFT: QDRIFT(h2, time, num_samples=2000, seed=SEED),
+    Qubitisation: Qubitisation(h2, ExactRotationTree()),
+}
 
 
 # %% [markdown]
@@ -152,23 +158,24 @@ print("1-norm:", h2.paulis.lam)
 
 # %%
 def exact_spectrum(
-    ham: ElectronicHamiltonian, hf: HartreeFockState
+    ham: PauliSum,
+    hf: BitstringStateprep,
+    num_electrons: int,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Eigenvalues in the HF electron-number sector and their overlaps with HF."""
-    n = ham.paulis.num_qubits
+    n = ham.num_qubits
 
     # to_matrix() puts qubit 0 in the most significant bit.
-    bits = get_jw_state(hf.occupation)
-    hf_index = sum(int(b) << (n - 1 - i) for i, b in enumerate(bits))
+    hf_index = sum(b << (n - 1 - i) for i, b in enumerate(hf.bitstring))
 
-    sector = [i for i in range(2**n) if i.bit_count() == hf.num_electrons]
-    matrix = ham.paulis.to_matrix()[np.ix_(sector, sector)]
+    sector = [i for i in range(2**n) if i.bit_count() == num_electrons]
+    matrix = ham.to_matrix()[np.ix_(sector, sector)]
     energies, states = np.linalg.eigh(matrix)
     overlaps = np.abs(states[sector.index(hf_index), :]) ** 2
     return energies, overlaps
 
 
-h2_energies, h2_overlaps = exact_spectrum(h2, h2_hf)
+h2_energies, h2_overlaps = exact_spectrum(h2, h2_hf, sq_ham.num_electrons)
 h2_exact = h2_energies[0]
 print(f"Exact ground state energy: {h2_exact:.6f} Ha")
 print(f"HF overlap with the ground state: {h2_overlaps[0]:.4f}")
@@ -188,44 +195,22 @@ print(f"HF overlap with the ground state: {h2_overlaps[0]:.4f}")
 
 # %%
 def run_qpe(
-    ham: ElectronicHamiltonian,
-    hf: HartreeFockState,
-    algorithm: PhaseEstimation,
-    simulation: Simulation,
-    errors: Errors,
+    estimation: EstimationAlgorithm,
+    simulation: SimulationAlgorithm,
 ) -> dict[str, Any]:
     """Run a QPE calculation in QuEST and return the energy and simulation cost."""
-    spec = QPESpec(
-        hamiltonian=ham,
-        state_prep=hf,
-        algorithm=algorithm,
-        simulation=simulation,
-        error_budget=errors,
-        seed=SEED,
-    )
-    routine = spec.to_quest()
+    routine = QPESpec(h2_hf, simulation, estimation).to_quest()
 
     num_qubits = routine.num_qubits
     phase = routine.run()
 
-    if simulation == Simulation.Qubitised:
-        energy = cos(2 * pi * phase) * ham.paulis.lam
-    else:
-        energy = phase * 2 * pi / spec.time
-
-    # Textbook QPE uses one ancilla per phase bit, Kitaev QPE one round per bit.
-    if algorithm == PhaseEstimation.Kitaev:
-        phase_bits = spec.num_rounds
-    else:
-        phase_bits = spec.num_qpe_ancillas
-
     return {
-        "qpe": algorithm.value,
-        "simulation": simulation.value,
-        "phase_bits": phase_bits,
+        "qpe": type(estimation).__name__,
+        "simulation": type(simulation).__name__,
+        "phase_bits": len(estimation.powers),  # bits for textbook, rounds for Kitaev
         "qubits": num_qubits,
         "memory_mb": 16 * 2**num_qubits / 2**20,
-        "energy": energy,
+        "energy": simulation.phase_to_energy(phase),
     }
 
 
@@ -235,17 +220,17 @@ def plot_methods(
     """Plot each metric against x, with one line per (QPE, simulation) method."""
     fig, axes = plt.subplots(1, len(metrics), figsize=(5 * len(metrics), 4.2))
     for ax, (metric, label, logy) in zip(axes, metrics, strict=True):
-        for algorithm, simulation in METHODS:
+        for qpe, simulation in METHODS:
             group = df[
-                (df["qpe"] == algorithm.value) & (df["simulation"] == simulation.value)
+                (df["qpe"] == qpe.__name__) & (df["simulation"] == simulation.__name__)
             ]
             ax.plot(
                 group[x],
                 group[metric],
-                label=f"{algorithm.value} + {simulation.value}",
-                color=COLORS[simulation.value],
-                marker=MARKERS[simulation.value],
-                linestyle=LINESTYLES[algorithm.value],
+                label=f"{qpe.__name__} + {simulation.__name__}",
+                color=COLORS[simulation],
+                marker=MARKERS[simulation],
+                linestyle=LINESTYLES[qpe],
             )
         ax.set_xticks(sorted(df[x].unique()))
         ax.set_xlabel(xlabel)
@@ -265,23 +250,18 @@ def plot_methods(
 # ## 5.4. Accuracy and cost vs. phase precision
 #
 # First, we run every method on $\mathrm{H}_2$ with an increasing number of phase bits
-# $m$. In QUICHE, $m$ is set by the `estimation` and `overlap` entries of the error
-# budget, $m = \lceil\log_2(1/\epsilon_{\mathrm{est}})\rceil +
-# \lceil\log_2(1/\mathrm{overlap})\rceil + 4$. We fix the simulation error at
-# $\epsilon_{\mathrm{sim}} = 10^{-2}$.
+# $m$, set as `num_bits` for `TextbookQPE` and `num_rounds` for `KitaevQPE`.
 
 # %%
+ESTIMATIONS = {
+    TextbookQPE: lambda m: TextbookQPE(num_bits=m),
+    KitaevQPE: lambda m: KitaevQPE(num_rounds=m, num_shots=1),
+}
+
 rows = []
-for eps_est in [1 / 2, 1 / 4, 1 / 8]:
-    errors = Errors(
-        estimation=eps_est,
-        simulation=1e-2,
-        rotations=1e-3,
-        state_prep=1e-3,
-        overlap=0.9,
-    )
-    for algorithm, simulation in METHODS:
-        rows.append(run_qpe(h2, h2_hf, algorithm, simulation, errors))
+for num_bits in (6, 7, 8):
+    for qpe, simulation in METHODS:
+        rows.append(run_qpe(ESTIMATIONS[qpe](num_bits), SIMULATIONS[simulation]))
 
 df_bits = pd.DataFrame(rows)
 df_bits["error"] = (df_bits["energy"] - h2_exact).abs()
@@ -316,7 +296,7 @@ plt.show()
 # - **Kitaev QPE** is far more accurate here. The QuEST backend computes $\langle
 # X\rangle$ and $\langle Y\rangle$ exactly from the state-vector, so the phase estimate
 # isn't rounded to a grid. The Kitaev + Trotter error of $6\times10^{-5}$ to
-# $8\times10^{-5}$ Ha is the actual Trotter error, well below $\epsilon_{\mathrm{sim}}$.
+# $8\times10^{-5}$ Ha is the actual Trotter error, at 50 steps.
 # Kitaev + QDRIFT is less accurate, because each power of $U$ uses a fresh random sample
 # of terms. On real hardware, these expectation values would be estimated from a finite
 # number of measurement shots, so the Kitaev results are optimistic.

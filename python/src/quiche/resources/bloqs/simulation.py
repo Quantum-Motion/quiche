@@ -64,7 +64,7 @@ from qualtran.resource_counting import (
 
 from quiche.core import Pauli, PauliWord
 
-from .state_prep import PrepareFromStatePrep
+from .stateprep import PrepareFromStatePrep
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
@@ -466,9 +466,9 @@ class QDRIFT(Bloq):
 
     References
     ----------
-    .. [Campbell2019] E. Campbell, 'Random Compiler for Fast Hamiltonian Simulation',
-        Phys. Rev. Lett., vol. 123, no. 7, p. 070503, Aug. 2019,
-        doi: 10.1103/PhysRevLett.123.070503.
+    [Campbell2019] E. Campbell, 'Random Compiler for Fast Hamiltonian Simulation',
+    Phys. Rev. Lett., vol. 123, no. 7, p. 070503, Aug. 2019,
+    doi: 10.1103/PhysRevLett.123.070503.
     """
 
     sum: PauliSum
