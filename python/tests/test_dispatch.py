@@ -26,6 +26,11 @@ from quiche.resources import logical_gate_resources
 class TestQPESpec:
     """Test QPESpec class."""
 
+    def test_incompatible_stateprep_simulation(self, trotter: algorithms.Trotter):
+        stateprep = algorithms.IdentityStateprep(trotter.hamiltonian.num_qubits + 1)
+        with pytest.raises(ValueError, match="but the Hamiltonian simulation acts on"):
+            QPESpec(stateprep, trotter, algorithms.TextbookQPE(num_bits=3))
+
     def test_incompatible_estimation_simulation(
         self,
         hartree_fock: algorithms.BitstringStateprep,
