@@ -36,7 +36,32 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class QPESpec:
-    """QPE calculation specification for simulation and resource estimates."""
+    """
+    Specification of a quantum phase estimation (QPE) calculation.
+
+    Combines state preparation, Hamiltonian simulation and phase estimation algorithms
+    into one calculation definition. Each backend then implements it through
+    :meth:`generate`.
+
+    :meth:`to_qualtran` and :meth:`to_quest` are shortcuts for the built-in Qualtran
+    and QuEST backends.
+
+    Parameters
+    ----------
+    stateprep : StateprepAlgorithm
+        State preparation algorithm giving the initial state, which should overlap
+        with the target eigenstate.
+    simulation : SimulationAlgorithm
+        Hamiltonian simulation algorithm giving the unitary whose phases are
+        estimated.
+    estimation : EstimationAlgorithm
+        Phase estimation algorithm used to evaluate the phase.
+
+    Raises
+    ------
+    ValueError
+        If the selected ``estimation`` and ``simulation`` algorithms aren't compatible.
+    """
 
     stateprep: StateprepAlgorithm
     simulation: SimulationAlgorithm
