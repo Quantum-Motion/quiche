@@ -60,7 +60,7 @@ class QPESpec:
     Raises
     ------
     ValueError
-        If the selected ``estimation`` and ``simulation`` algorithms aren't compatible.
+        If the selected algorithms aren't compatible with each other.
     """
 
     stateprep: StateprepAlgorithm
@@ -69,6 +69,7 @@ class QPESpec:
 
     @model_validator(mode="after")
     def _check_compatible(self) -> Self:
+        self.stateprep.check_simulation(self.simulation)
         self.estimation.check_simulation(self.simulation)
         return self
 

@@ -14,32 +14,61 @@
 
 """State preparation algorithms."""
 
-from typing import Self
+from abc import ABC, abstractmethod
+from typing import Self, override
 
 from pydantic import NonNegativeInt, PositiveInt, validate_call
 from pydantic.dataclasses import dataclass
 
+from quiche.algorithms.simulation import SimulationAlgorithm
 from quiche.chemistry import BinaryTuple, Mapping, get_hf_state, get_qubit_state
 
 type StateprepAlgorithm = IdentityStateprep | BitstringStateprep
 
 
+class _StateprepBase(ABC):
+    """Interface shared by state preparation algorithms."""
+
+    def __str__(self) -> str:
+        return type(self).__name__
+
+    @property
+    @abstractmethod
+    def num_qubits(self) -> int:
+        """Number of qubits the prepared state contains."""
+
+    def check_simulation(self, simulation: SimulationAlgorithm) -> None:
+        """Raise if this state preparation cannot be used with the given simulation."""
+        if self.num_qubits != simulation.hamiltonian.num_qubits:
+            error_msg = (
+                f"{self} prepares {self.num_qubits} qubits, but the Hamiltonian "
+                f"simulation acts on {simulation.hamiltonian.num_qubits}."
+            )
+            raise ValueError(error_msg)
+
+
 @dataclass(frozen=True)
-class IdentityStateprep:
+class IdentityStateprep(_StateprepBase):
     """
     Identity (zero-state) state preparation.
 
     Parameters
     ----------
-    num_qubits : int
+    size : int
         Number of qubits to initialise. Must be positive.
     """
 
-    num_qubits: PositiveInt
+    size: PositiveInt
+
+    @property
+    @override
+    def num_qubits(self) -> int:
+        """Number of qubits the prepared state contains."""
+        return self.size
 
 
 @dataclass(frozen=True)
-class BitstringStateprep:
+class BitstringStateprep(_StateprepBase):
     """
     Arbitrary computational basis state preparation.
 
@@ -101,3 +130,9 @@ class BitstringStateprep:
         # validates that num_electrons doesn't exceed num_spin_orbitals
         occupation = get_hf_state(num_electrons, num_spin_orbitals)
         return cls.occupation(occupation, mapping)
+
+    @property
+    @override
+    def num_qubits(self) -> int:
+        """Number of qubits the prepared state contains."""
+        return len(self.bitstring)
