@@ -220,10 +220,15 @@ class QDRIFT(_SimulationBase):
         float
             Upper bound on the overall failure probability from QDRIFT.
 
+        Notes
+        -----
+        The approximation error and failure probability analysis follows
+        [Campbell2019]_.
+
         References
         ----------
-        .. [Campbell2019] E. Campbell, 'A random compiler for fast Hamiltonian
-           simulation', Phys. Rev. Lett., vol. 123, no. 7, p. 070503, Aug. 2019, doi:
+        .. [Campbell2019] E. Campbell, 'Random Compiler for Fast Hamiltonian
+           Simulation', Phys. Rev. Lett., vol. 123, no. 7, p. 070503, Aug. 2019, doi:
            10.1103/PhysRevLett.123.070503.
         """
         lam = self.hamiltonian.without_identity().lam
