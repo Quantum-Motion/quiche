@@ -131,6 +131,10 @@ Although not strictly enforced we recommend following the [Conventional Commits]
 ### Changelog
 Changes to the API, behaviour, packaging or build requirements should be recorded in the `Unreleased` section of `CHANGELOG.md`, following the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
+The `Unreleased` section is a running log of development changes. Add entries with each PR, naming exactly what changed.
+
+Released sections serve as a user-facing record of changes between versions. Before each release the `Unreleased` section is consolidated into this form. New features are collapsed into single high-level entries and chained or related entries are merged.
+
 ### Docstrings
 Python docstrings should follow [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) (with the addition of `Registers` sections used for Qualtran `bloq`s).
 
@@ -139,6 +143,7 @@ Python docstrings should follow [numpydoc](https://numpydoc.readthedocs.io/en/la
 ## Releasing
 
 1. Open a PR to `main` that:
+    - Consolidates the `Unreleased` section of `CHANGELOG.md` (see [Changelog](#changelog)).
     - Renames the `Unreleased` section of `CHANGELOG.md`, adds the release date, and adds a new `Unreleased` above it with empty category headings.
     - Bumps the `VERSION` file.
 2. Once merged, tag the merge commit with the version from step 1 (prefixed with `v`) and push it:
