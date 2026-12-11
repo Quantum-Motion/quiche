@@ -11,110 +11,91 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
-- Added top-level re-exports of `DFTHCHamiltonian`, `ElectronicHamiltonian`, `Errors`, `HartreeFockState`, `Mapping`, `Pauli`, `PauliSum`, `PauliWord`, `PhaseEstimation`, `QPESpec`, `QualtranBackend`, `QuESTBackend`, `SecondQuantisedHamiltonian` and `Simulation`.
-- Added QUICHE documentation site.
-- Added DFTHC block encoding and walk operator bloqs.
-- Added `DFTHCHamiltonian` class for DFTHC factorisation results, with `reconstruct` to rebuild the second quantised integrals.
-- Added `quiche.io.dfthc_db.read` to load a `DFTHCHamiltonian` from a DFTHC results database.
-- Added `from_dfthc_hamiltonian` constructors to `DFTHCBlockEncoding` and `DFTHCWalkOperator`.
-- Added `from_sparse_string`, `from_dense_string` and `to_sparse_string` to `PauliWord` and `PauliSum`, and `to_dense_string` to `PauliSum`.
-- Added `to_matrix` to `Pauli`, `PauliWord` and `PauliSum`.
-- Added `Trotterisation.trotter_coeffs`, `Trotterisation.trotter_indices` and `Trotterisation.rotation_sequence`.
-- Added `bloqs.dfthc.encodings` to encode rotation angles as integers and pack them into binary words.
-- Added a `rotation_data` field to the DFTHC bloqs to load these angles into `RotationQROM`, set by `from_dfthc_hamiltonian`.
-- Added `quiche.chemistry.get_qubit_state` to map an occupation state to the qubit basis for a given `Mapping`.
-- Added `QPESpecBackend` protocol usable via the `QPESpec.generate()` method (along with `QualtranBackend` and `QuESTBackend` implementations for existing backends).
-- Added `identity_weights` and `bliss_constant` fields to `DFTHCHamiltonian`, read by `quiche.io.dfthc_db.read`, and `sos_one_body` to build the one body matrix of its sum-of-squares representation. Also tightened validation of `num_electrons` to greater than zero.
-- Added `tail_qrom_angles` and `encode_tail_data` to `bloqs.dfthc.encodings` to encode the one body eigenvectors and their `G_1` bits as tail QROM data.
-- Added a `tail_data` field to the DFTHC bloqs to load this data into `InnerQROMTail`, set by `from_dfthc_hamiltonian`.
-- Added `QuregLayout` class describing qubit registers used by a QuEST routine.
-- Added `QuESTRoutine` class for specifying and executing QuEST circuits.
-- Added `inner_qrom_coefficients`, `inner_qrom_signs` and `encode_inner_data` to `bloqs.dfthc.encodings` to encode the coefficients of the squared factor terms as alias sampling words and sign bits for the inner QROM.
-- Added `inner_data` and `sign_data` fields to the DFTHC bloqs set by `from_dfthc_hamiltonian`, to load these words into `InnerQROM`. Signs are applied in the phase fixup.
-- Added `InnerPrepareDFTHCAdjoint`, to avoid repeating the sign application causing the sign to cancel out.
-- Added `outer_qrom_weights` and `encode_outer_data` to `bloqs.dfthc.encodings` to encode the weights of the outer indices as alias sampling data for the outer QROAM.
-- Added an `outer_data` field to the DFTHC bloqs to load this data into the outer QROAM, set by `from_dfthc_hamiltonian`.
-- Added a `normalisation_factor` field to `DFTHCBlockEncoding` and `DFTHCWalkOperator`, set by `from_dfthc_hamiltonian`, which `DFTHCBlockEncoding.alpha` now returns. Without it, `alpha` raises a `ValueError` instead of `NotImplementedError`.
-- Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
-- Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
-- Added `quiche.algorithms` subpackage defining state preparation (`IdentityStateprep`, `BitstringStateprep`), Hamiltonian simulation (`Trotter`, `QDRIFT`, `Qubitisation`), block encoding PREP (`AliasSampling`, `ExactRotationTree`, `QROMRotationTree`) and phase estimation (`TextbookQPE`, `IterativeQPE`, `KitaevQPE`, `NaiveQPE`) algorithms.
-- Added `from_error` constructors to define algorithms from a target error where supported (and failure probability for phase estimation).
-- Added `quiche.algorithms.simulation.max_unaliased_time` to get the largest evolution time without phase wraparound.
-- Added `NaiveQPE` with `Trotter` and `QDRIFT` to the QuEST backend.
 
 ### Changed
-- Moved the project version to a `VERSION` file at the repository root, read by both `pyproject.toml` and `CMakeLists.txt`.
-- Renamed `PauliWord`'s `terms` to `paulis`.
-- Renamed `PauliSum`'s `terms`, `n_terms`, `n_terms_with_identity` and `n_qubits` to `words`, `num_words`, `num_words_with_identity` and `num_qubits`.
-- Renamed `PauliWordRotation`'s `n_qubits` and `n_controls` to `num_qubits` and `num_controls`.
-- Renamed `QDRIFT`'s `n_qubits`, `n_controls` and `n_terms` to `num_qubits`, `num_controls` and `num_samples`.
-- Renamed `Trotterisation`'s `n_qubits`, `n_controls` and `n_steps` to `num_qubits`, `num_controls` and `num_steps`.
-- Renamed `IdentityStatePrep`'s `n_qubits` to `num_qubits`.
-- Renamed `PrepareFromStatePrep`'s `select_nqubits` to `num_select_qubits`.
-- Renamed `NaiveQPE`, `KitaevQPE` and `IterativeQPE`'s `n_simulation_qubits` and `n_estimation_bits` to `num_simulation_qubits` and `num_estimation_bits`.
-- Renamed `ElectronicHamiltonian` and `SecondQuantisedHamiltonian`'s `electrons` to `num_electrons`.
-- Renamed `HartreeFockState.closed_shell`'s `electrons` and `spin_orbitals` to `num_electrons` and `num_spin_orbitals`.
-- Changed the default string representation of `PauliWord` and `PauliSum` to the sparse string format.
-- Renamed `PauliWord.to_str` to `to_dense_string`.
-- Updated `PauliWord` to sort its `paulis` and `qubits` by increasing qubit index.
-- Updated `PauliWord` validation to reject negative qubit indices.
-- Renamed the `h` and `t` fields of `QDRIFT` and `Trotterisation` to `sum` and `time`.
-- Renamed the `simulation` register of `QDRIFT`, `Trotterisation`, `NaiveQPE`, `KitaevQPE` and `IterativeQPE` to `system`.
-- Changed `Trotterisation`'s Suzuki-Trotter expansion to no longer merge adjacent rotations on the same term.
-- Changed `QDRIFT.sampled_indices` to return a NumPy array rather than a tuple.
-- Changed `QDRIFT` to sample term counts directly, speeding up the call graph for large `num_samples` (sampled terms will differ for a given seed from previous sampling).
-- Changed QuEST bindings' validation errors to raise `QuESTError` (a `RuntimeError` subclass).
-- Updated QuEST bindings to raise `QuESTError` when attempting to use a destroyed QuEST resource, or after the `QuESTEnv` has been finalised.
-- Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
-- Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`.
-- Updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
-- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them.
-- Updated `TextbookQPE` to return any additional ancillas in an `other_ancillas` output register instead of freeing them.
-- Updated `QPESpec.to_qualtran()` to return the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
-- Changed `InnerQROM` to always load the rank of the squared factor terms, also without `inner_data`.
-- Changed the `QuESTEnv` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags, replacing the positional integer flags.
-- Changed the `Qureg` constructor to take optional keyword-only `density`, `distributed`, `gpu` and `multithreaded` flags.
-- Changed `Qureg.createForcedQureg` to take an optional keyword-only `density` flag.
-- Changed the `FullStateDiagMatr` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags.
-- Changed the `KrausMap` and `SuperOp` matrix constructors to calculate their sizes from the matrices, so they no longer have to be passed in.
-- Changed `QuESTEnv.isInit` to return a `bool`.
-- Changed `QPESpec` to take `stateprep`, `simulation` and `estimation` algorithm instances.
-- Changed `QPESpec` to no longer derive routine parameters from an error budget (use algorithm instance error constructors to build from an error budget).
-- Updated `QPESpec` to be frozen and reject incompatible estimation and simulation combinations.
-- Changed `QPESpec.to_qualtran` and `QPESpec.to_quest` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
-- Moved `Mapping` from `quiche.core` to `quiche.chemistry`.
-- Changed `SecondQuantisedHamiltonian.to_qubit_hamiltonian` to return a `PauliSum`.
-- Changed `get_hf_state`'s argument order to `num_electrons, num_spin_orbitals`.
-- Changed `get_hf_state`, `get_jw_state`, `get_parity_state`, `get_bk_state` and `get_qubit_state` to return tuples rather than NumPy arrays.
-- Changed `logical_rotations_to_tgates` to take a `total_error` rather than `Errors`, and to round T gates per rotation up rather than down.
-- Renamed the `quiche.resources.bloqs.state_prep` module to `stateprep`.
-- Renamed `QuregLayout`'s `num_index` and `index` to `num_simulation` and `simulation`.
 
 ### Deprecated
 
 ### Removed
-- Removed `Trotterisation.get_coeffs_indices()` (use `trotter_coeffs` and `trotter_indices` instead).
-- Removed `SimulationRoutine` (use `QuESTRoutine` instead for building and executing QuEST circuits).
-- Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
-- Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`.
-- Removed `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` binding methods from `Qureg`.
-- Removed `Qureg.createDensityQureg`, `Qureg.createForcedDensityQureg` and `Qureg.createCustomQureg` (use the `Qureg` constructor or `createForcedQureg` with `density=True`).
-- Removed the incorrectly bound `Qureg.initArbitraryPureState`.
-- Removed `PhaseEstimation` and `Simulation` enums (use the `quiche.algorithms` classes instead).
-- Removed `Errors` and `quiche.dispatch.budget` (use the algorithms' `from_error` constructors instead).
-- Removed `ElectronicHamiltonian` (use `PauliSum` instead).
-- Removed `HartreeFockState` (use `BitstringStateprep.hartree_fock` instead).
 
 ### Fixed
-- Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
-- Fixed QuEST bindings exiting instead of raising on validation errors before the `QuESTEnv` is initialised.
-- Fixed QuEST bindings exiting instead of raising when re-initialising a `QuESTEnv` after a failed initialisation.
 
 ### Security
 
 <!-- changelog-unreleased-end -->
 ---
 <!-- changelog-released-start -->
+
+## 0.2.0
+*Released 2026-12-14.*
+
+### Added
+- Added top-level re-exports of `DFTHCHamiltonian`, `Mapping`, `Pauli`, `PauliSum`, `PauliWord`, `QPESpec`, `QualtranBackend`, `QuESTBackend` and `SecondQuantisedHamiltonian`.
+- Added `from_sparse_string`, `from_dense_string` and `to_sparse_string` to `PauliWord` and `PauliSum`, and `to_dense_string` to `PauliSum`.
+- Added `to_matrix` to `Pauli`, `PauliWord` and `PauliSum`.
+- Added `quiche.chemistry.get_qubit_state` to map an occupation state to the qubit basis for a given `Mapping`.
+- Added `quiche.algorithms` subpackage defining state preparation (`IdentityStateprep`, `BitstringStateprep`), Hamiltonian simulation (`Trotter`, `QDRIFT`, `Qubitisation`), block encoding PREP (`AliasSampling`, `ExactRotationTree`, `QROMRotationTree`) and phase estimation (`TextbookQPE`, `IterativeQPE`, `KitaevQPE`, `NaiveQPE`) algorithms, with `from_error` constructors to build them from a target error (and failure probability for phase estimation) where supported.
+- Added `quiche.algorithms.simulation.max_unaliased_time` to get the largest evolution time without phase wraparound.
+- Added `QPESpecBackend` protocol usable via the `QPESpec.generate()` method, with `QualtranBackend` and `QuESTBackend` implementations for existing backends.
+- Added support for `NaiveQPE` with `Trotter` and `QDRIFT` to the QuEST backend.
+- Added `DFTHCHamiltonian` class for DFTHC factorisation results, with `quiche.io.dfthc_db.read` to load one from a DFTHC results database.
+- Added `DFTHCBlockEncoding` and `DFTHCWalkOperator` bloqs, with `from_dfthc_hamiltonian` constructors that load the Hamiltonian's data into their QROMs and set their normalisation (`alpha`).
+- Added `Trotterisation.trotter_coeffs`, `Trotterisation.trotter_indices` and `Trotterisation.rotation_sequence`.
+- Added `QuESTRoutine` class for specifying and executing QuEST circuits, and `QuregLayout` describing the qubit registers it uses.
+- Added QuEST debug bindings `setSeeds`, `setSeedsToDefault`, `getSeeds`, `setValidationEpsilon`, `setValidationEpsilonToDefault`, `getValidationEpsilon`, `setMaxNumReportedItems`, `setMaxNumReportedSigFigs`, `setNumReportedNewlines`, `setReportedPauliChars`, `setReportedPauliStrStyle`, `getGpuCacheSize` and `clearGpuCache`.
+- Added parameter names to the QuEST bindings for `PauliStr`, `PauliStrSum`, `KrausMap`, `SuperOp`, `CompMatr1`, `CompMatr2`, `CompMatr`, `DiagMatr1`, `DiagMatr2`, `DiagMatr` and `FullStateDiagMatr`.
+
+### Changed
+- Renamed `PauliWord`'s `terms` to `paulis`.
+- Renamed `PauliSum`'s `terms`, `n_terms`, `n_terms_with_identity` and `n_qubits` to `words`, `num_words`, `num_words_with_identity` and `num_qubits`.
+- Changed the default string representation of `PauliWord` and `PauliSum` to the sparse string format, and renamed `PauliWord.to_str` to `to_dense_string`.
+- Updated `PauliWord` to sort its `paulis` and `qubits` by increasing qubit index, and to reject negative qubit indices.
+- Moved `Mapping` from `quiche.core` to `quiche.chemistry`.
+- Renamed `SecondQuantisedHamiltonian`'s `electrons` to `num_electrons`, and changed `to_qubit_hamiltonian` to return a `PauliSum`.
+- Changed `get_hf_state`'s argument order to `num_electrons, num_spin_orbitals`.
+- Changed `get_hf_state`, `get_jw_state`, `get_parity_state` and `get_bk_state` to return tuples rather than NumPy arrays.
+- Changed `QPESpec` to be frozen and to take `stateprep`, `simulation` and `estimation` algorithm instances, rejecting incompatible estimation and simulation combinations. It no longer derives routine parameters from an error budget (use the algorithms' `from_error` constructors instead).
+- Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`, which now returns the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
+- Changed `QPESpec.to_qualtran` and `QPESpec.to_quest` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
+- Renamed `PauliWordRotation`'s `n_qubits` and `n_controls` to `num_qubits` and `num_controls`.
+- Renamed `QDRIFT`'s `n_qubits`, `n_controls` and `n_terms` to `num_qubits`, `num_controls` and `num_samples`.
+- Changed `QDRIFT.sampled_indices` to return a NumPy array rather than a tuple.
+- Changed `QDRIFT` to sample term counts directly, speeding up the call graph for large `num_samples` (sampled terms will differ for a given seed from previous sampling).
+- Renamed `Trotterisation`'s `n_qubits`, `n_controls` and `n_steps` to `num_qubits`, `num_controls` and `num_steps`.
+- Changed `Trotterisation`'s Suzuki-Trotter expansion to no longer merge adjacent rotations on the same term.
+- Renamed the `h` and `t` fields of `QDRIFT` and `Trotterisation` to `sum` and `time`.
+- Renamed the `quiche.resources.bloqs.state_prep` module to `stateprep`.
+- Renamed `IdentityStatePrep`'s `n_qubits` to `num_qubits`.
+- Renamed `PrepareFromStatePrep`'s `select_nqubits` to `num_select_qubits`.
+- Renamed `NaiveQPE`, `KitaevQPE` and `IterativeQPE`'s `n_simulation_qubits` and `n_estimation_bits` to `num_simulation_qubits` and `num_estimation_bits`.
+- Renamed the `simulation` register of `QDRIFT`, `Trotterisation`, `NaiveQPE`, `KitaevQPE` and `IterativeQPE` to `system`.
+- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them, with `TextbookQPE` also returning any additional ancillas in an `other_ancillas` output register.
+- Changed `logical_rotations_to_tgates` to take a `total_error` rather than `Errors`, and to round T gates per rotation up rather than down.
+- Changed QuEST bindings to raise `QuESTError` (a `RuntimeError` subclass) on validation errors, when attempting to use a destroyed QuEST resource, or after the `QuESTEnv` has been finalised.
+- Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`, and updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
+- Changed the `QuESTEnv` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags, replacing the positional integer flags.
+- Changed the `Qureg` constructor to take optional keyword-only `density`, `distributed`, `gpu` and `multithreaded` flags, and `Qureg.createForcedQureg` to take an optional keyword-only `density` flag.
+- Changed the `FullStateDiagMatr` constructor to take optional keyword-only `distributed`, `gpu` and `multithreaded` flags.
+- Changed the `KrausMap` and `SuperOp` matrix constructors to calculate their sizes from the matrices, so they no longer have to be passed in.
+- Changed `QuESTEnv.isInit` to return a `bool`.
+
+### Removed
+- Removed `ElectronicHamiltonian` (use `PauliSum` instead).
+- Removed `HartreeFockState` (use `BitstringStateprep.hartree_fock` instead).
+- Removed `PhaseEstimation` and `Simulation` enums (use the `quiche.algorithms` classes instead).
+- Removed `Errors` and `quiche.dispatch.budget` (use the algorithms' `from_error` constructors instead).
+- Removed `Trotterisation.get_coeffs_indices()` (use `trotter_coeffs` and `trotter_indices` instead).
+- Removed `SimulationRoutine` (use `QuESTRoutine` instead, which `QPESpec.to_quest()` now returns).
+- Removed the `quiche.simulation.estimation` and `quiche.simulation.state_prep` modules.
+- Removed the `sync` binding methods from `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`, and `syncQuregToGpu`, `syncQuregFromGpu`, `syncSubQuregToGpu` and `syncSubQuregFromGpu` from `Qureg`.
+- Removed `Qureg.createDensityQureg`, `Qureg.createForcedDensityQureg` and `Qureg.createCustomQureg` (use the `Qureg` constructor or `createForcedQureg` with `density=True`).
+- Removed the incorrectly bound `Qureg.initArbitraryPureState`.
+
+### Fixed
+- Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
+- Fixed QuEST bindings exiting instead of raising on validation errors before the `QuESTEnv` is initialised, or when re-initialising a `QuESTEnv` after a failed initialisation.
+
+---
 
 ## 0.1.0
 *Released 2026-09-13.*
