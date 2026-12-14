@@ -4,28 +4,33 @@ quiche.resources
 .. automodule:: quiche.resources
    :no-members:
 
-Logical costs
--------------
-
-.. automodule:: quiche.resources.logical
-
 Bloqs
 -----
 
 .. automodule:: quiche.resources.bloqs
    :no-members:
 
-Phase estimation
-~~~~~~~~~~~~~~~~
+State preparation
+~~~~~~~~~~~~~~~~~
 
-.. automodule:: quiche.resources.bloqs.estimation
+.. automodule:: quiche.resources.bloqs.stateprep
 
 Hamiltonian simulation
 ~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: quiche.resources.bloqs.simulation
 
-State preparation
-~~~~~~~~~~~~~~~~~
+Phase estimation
+~~~~~~~~~~~~~~~~
 
-.. automodule:: quiche.resources.bloqs.stateprep
+.. automodule:: quiche.resources.bloqs.estimation
+
+DFTHC
+~~~~~
+
+.. automodule:: quiche.resources.bloqs.dfthc
+
+Logical costs
+-------------
+
+.. automodule:: quiche.resources.logical
