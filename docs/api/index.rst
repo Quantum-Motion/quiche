@@ -20,7 +20,7 @@ The ``quiche`` package is organised into a small set of subpackages:
    * - :doc:`dispatch <dispatch>`
      - Specifying a calculation and dispatching it to a backend.
    * - :doc:`io <io>`
-     - File parsers for Hamlib electronic Hamiltonians, FCIDUMP electronic integral files and DFTHC factorisation data.
+     - File parsers for Hamlib electronic Hamiltonians, FCIDUMP electronic integral files and DFTHC factorisation databases.
    * - :doc:`resources <resources>`
      - The Qualtran-based resource estimation backend: bloqs and logical cost functions.
    * - :doc:`simulation <simulation>`

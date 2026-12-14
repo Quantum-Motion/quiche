@@ -115,8 +115,8 @@ def givens_angles(vectors: NDArray[np.float64]) -> NDArray[np.float64]:
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     current = vectors[..., :-1]
     next_ = vectors[..., 1:]
@@ -184,8 +184,8 @@ def outer_qrom_weights(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.float6
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     # Step 1: row x_o = rC + c of the inner coefficients is SF term (r, c).
     sf_norms = np.abs(inner_qrom_coefficients(dfthc_hamiltonian)).sum(axis=1)
@@ -251,8 +251,8 @@ def inner_qrom_coefficients(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.f
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     num_factors = dfthc_hamiltonian.num_ranks * dfthc_hamiltonian.num_copies
     num_inner = dfthc_hamiltonian.num_bases + 1
@@ -321,8 +321,8 @@ def _tail_eigendecomposition(
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     eigenvalues, eigenvectors = np.linalg.eigh(dfthc_hamiltonian.sos_one_body())
 
@@ -364,8 +364,8 @@ def tail_qrom_angles(
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     eigenvalues, eigenvectors = _tail_eigendecomposition(dfthc_hamiltonian)
 
@@ -394,8 +394,8 @@ def rotation_qrom_angles(dfthc_hamiltonian: DFTHCHamiltonian) -> NDArray[np.floa
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     return givens_angles(dfthc_hamiltonian.unit_vectors)
 
@@ -420,7 +420,7 @@ def quantise_angles(
 
     The result ``n`` is the encoded integer, so each entry occupies at most
     ``num_bits - 1`` bits.
-    Period ``4*pi`` follows the [Qualtran]_ phase gradient convention.
+    Period ``4*pi`` follows the [QualtranRz]_ phase gradient convention.
 
     Parameters
     ----------
@@ -447,10 +447,10 @@ def quantise_angles(
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
 
-    .. [Qualtran] https://qualtran.readthedocs.io/en/latest/bloqs/rotations/rz_via_phase_gradient.html
+    .. [QualtranRz] https://qualtran.readthedocs.io/en/latest/bloqs/rotations/rz_via_phase_gradient.html
     """
     if num_bits < 2:
         error_msg = f"`num_bits` must be at least 2, got {num_bits}."
@@ -544,7 +544,7 @@ def _alias_tables(
 
     2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
        from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
-       ([Qualtran]_). The counts are whole numbers adding up to :math:`M`, so
+       ([QualtranAlias]_). The counts are whole numbers adding up to :math:`M`, so
        entry :math:`i` is sampled with probability exactly :math:`n_i / M`.
 
     Parameters
@@ -645,8 +645,8 @@ def encode_outer_data(
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     if num_bits_keep < 1:
         error_msg = f"`num_bits_keep` must be at least 1, got {num_bits_keep}."
@@ -691,7 +691,7 @@ def encode_inner_data(
 
     2. Build the alias table, :math:`\mathrm{alt}_i` and :math:`\mathrm{keep}_i`,
        from the bin counts with ``preprocess_probabilities_for_reversible_sampling``
-       ([Qualtran]_), so that each entry is sampled with probability exactly its
+       ([QualtranAlias]_), so that each entry is sampled with probability exactly its
        count divided by :math:`M`.
 
     3. Add one sign bit, :math:`d_i = s_i \oplus s_{\mathrm{alt}_i}`, where
@@ -744,10 +744,10 @@ def encode_inner_data(
 
     References
     ----------
-    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-    by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
 
-    .. [Qualtran] https://qualtran.readthedocs.io/en/latest/bloqs/state_preparation/state_preparation_alias_sampling.html
+    .. [QualtranAlias] https://qualtran.readthedocs.io/en/latest/bloqs/state_preparation/state_preparation_alias_sampling.html
     """
     if num_bits_keep < 1:
         error_msg = f"`num_bits_keep` must be at least 1, got {num_bits_keep}."
