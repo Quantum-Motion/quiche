@@ -58,18 +58,18 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`, which now returns the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
 - Changed `QPESpec.to_qualtran()` and `QPESpec.to_quest()` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
 - Renamed `PauliWordRotation`'s `n_qubits` and `n_controls` to `num_qubits` and `num_controls`.
-- Renamed `QDRIFT`'s `n_qubits`, `n_controls` and `n_terms` to `num_qubits`, `num_controls` and `num_samples`.
-- Changed `QDRIFT.sampled_indices` to return a NumPy array rather than a tuple.
-- Changed `QDRIFT` to sample term counts directly, speeding up the call graph for large `num_samples` (sampled terms will differ for a given seed from previous sampling).
-- Renamed `Trotterisation`'s `n_qubits`, `n_controls` and `n_steps` to `num_qubits`, `num_controls` and `num_steps`.
-- Changed `Trotterisation`'s Suzuki-Trotter expansion to no longer merge adjacent rotations on the same term.
-- Renamed the `h` and `t` fields of `QDRIFT` and `Trotterisation` to `sum` and `time`.
+- Renamed `bloqs.QDRIFT`'s `n_qubits`, `n_controls` and `n_terms` to `num_qubits`, `num_controls` and `num_samples`.
+- Changed `bloqs.QDRIFT.sampled_indices` to return a NumPy array rather than a tuple.
+- Changed `bloqs.QDRIFT` to sample term counts directly, speeding up the call graph for large `num_samples` (sampled terms will differ for a given seed from previous sampling).
+- Renamed `bloqs.Trotterisation`'s `n_qubits`, `n_controls` and `n_steps` to `num_qubits`, `num_controls` and `num_steps`.
+- Changed `bloqs.Trotterisation`'s Suzuki-Trotter expansion to no longer merge adjacent rotations on the same term.
+- Renamed the `h` and `t` fields of `bloqs.QDRIFT` and `bloqs.Trotterisation` to `sum` and `time`.
 - Renamed the `quiche.resources.bloqs.state_prep` module to `stateprep`.
 - Renamed `IdentityStatePrep`'s `n_qubits` to `num_qubits`.
 - Renamed `PrepareFromStatePrep`'s `select_nqubits` to `num_select_qubits`.
-- Renamed `NaiveQPE`, `KitaevQPE` and `IterativeQPE`'s `n_simulation_qubits` and `n_estimation_bits` to `num_simulation_qubits` and `num_estimation_bits`.
-- Renamed the `simulation` register of `QDRIFT`, `Trotterisation`, `NaiveQPE`, `KitaevQPE` and `IterativeQPE` to `system`.
-- Changed `NaiveQPE`, `KitaevQPE`, `IterativeQPE` and `TextbookQPE` bloqs to measure and return the results of their estimation ancillas rather than freeing them, with `TextbookQPE` also returning any additional ancillas in an `other_ancillas` output register.
+- Renamed `bloqs.NaiveQPE`, `bloqs.KitaevQPE` and `bloqs.IterativeQPE`'s `n_simulation_qubits` and `n_estimation_bits` to `num_simulation_qubits` and `num_estimation_bits`.
+- Renamed the `simulation` register of `bloqs.QDRIFT`, `bloqs.Trotterisation`, `bloqs.NaiveQPE`, `bloqs.KitaevQPE` and `bloqs.IterativeQPE` to `system`.
+- Changed `bloqs.NaiveQPE`, `bloqs.KitaevQPE`, `bloqs.IterativeQPE` and `bloqs.TextbookQPE` to measure and return the results of their estimation ancillas rather than freeing them, with `bloqs.TextbookQPE` also returning any additional ancillas in an `other_ancillas` output register.
 - Changed `logical_rotations_to_tgates` to take a `total_error` rather than `Errors`, and to round T gates per rotation up rather than down.
 - Changed QuEST bindings to raise `QuESTError` (a `RuntimeError` subclass) on validation errors, when attempting to use a destroyed QuEST resource, or after the `QuESTEnv` has been finalised.
 - Replaced `__del__` with `destroy()` on `PauliStrSum`, `Qureg`, `KrausMap`, `SuperOp`, `CompMatr`, `DiagMatr` and `FullStateDiagMatr`, and updated `QuESTEnv` to destroy all live QuEST resources when its context exits.
@@ -92,7 +92,7 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Removed the incorrectly bound `Qureg.initArbitraryPureState`.
 
 ### Fixed
-- Fixed `QDRIFT` and `Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
+- Fixed `bloqs.QDRIFT` and `bloqs.Trotterisation` call graphs undercounting rotations for repeated `PauliWord`s.
 - Fixed QuEST bindings exiting instead of raising on validation errors before the `QuESTEnv` is initialised, or when re-initialising a `QuESTEnv` after a failed initialisation.
 
 ---
