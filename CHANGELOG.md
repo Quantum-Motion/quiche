@@ -56,7 +56,7 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 - Changed `get_hf_state`, `get_jw_state`, `get_parity_state` and `get_bk_state` to return tuples rather than NumPy arrays.
 - Changed `QPESpec` to be frozen and to take `stateprep`, `simulation` and `estimation` algorithm instances, rejecting incompatible estimation and simulation combinations. It no longer derives routine parameters from an error budget (use the algorithms' `from_error` constructors instead).
 - Renamed `QPESpec.get_composite_bloq()` to `QPESpec.to_qualtran()`, which now returns the system qubits, measured phase bits and any other ancillas as output registers instead of freeing them.
-- Changed `QPESpec.to_qualtran` and `QPESpec.to_quest` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
+- Changed `QPESpec.to_qualtran()` and `QPESpec.to_quest()` to raise `UnsupportedAlgorithmError` (a `NotImplementedError` subclass) for unsupported algorithm combinations.
 - Renamed `PauliWordRotation`'s `n_qubits` and `n_controls` to `num_qubits` and `num_controls`.
 - Renamed `QDRIFT`'s `n_qubits`, `n_controls` and `n_terms` to `num_qubits`, `num_controls` and `num_samples`.
 - Changed `QDRIFT.sampled_indices` to return a NumPy array rather than a tuple.

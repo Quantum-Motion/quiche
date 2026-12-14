@@ -133,7 +133,7 @@ Changes to the API, behaviour, packaging or build requirements should be recorde
 
 The `Unreleased` section is a running log of development changes. Add entries with each PR, naming exactly what changed.
 
-Released sections serve as a user-facing record of changes between versions. Before each release the `Unreleased` section is consolidated into this form. New features are collapsed into single high-level entries and chained or related entries are merged.
+Released sections serve as a user-facing record of changes between versions. Before each release the `Unreleased` section is consolidated into this form. New features are collapsed into single high-level entries, and chained or related entries are merged.
 
 ### Docstrings
 Python docstrings should follow [numpydoc](https://numpydoc.readthedocs.io/en/latest/format.html) (with the addition of `Registers` sections used for Qualtran `bloq`s).
