@@ -4,10 +4,10 @@ quiche.algorithms
 .. automodule:: quiche.algorithms
    :no-members:
 
-Phase estimation
-----------------
+State preparation
+-----------------
 
-.. automodule:: quiche.algorithms.estimation
+.. automodule:: quiche.algorithms.stateprep
 
 Hamiltonian simulation
 ----------------------
@@ -19,7 +19,7 @@ Block encoding PREP
 
 .. automodule:: quiche.algorithms.block_encoding_prep
 
-State preparation
------------------
+Phase estimation
+----------------
 
-.. automodule:: quiche.algorithms.stateprep
+.. automodule:: quiche.algorithms.estimation

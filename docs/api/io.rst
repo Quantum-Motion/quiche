@@ -10,3 +10,8 @@ FCIDUMP
 -------
 
 .. automodule:: quiche.io.fcidump
+
+DFTHC database
+--------------
+
+.. automodule:: quiche.io.dfthc_db

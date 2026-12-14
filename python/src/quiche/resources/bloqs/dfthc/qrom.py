@@ -97,8 +97,8 @@ class QROMAdjoint(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     qrom: InnerQROMTail | InnerQROAM | RotationQROM
@@ -222,8 +222,8 @@ class InnerQROM(UnaryIterationGate):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -504,8 +504,8 @@ class InnerQROAM(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -770,8 +770,8 @@ class InnerQROMTail(UnaryIterationGate):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -968,8 +968,8 @@ class RotationQROM(UnaryIterationGate):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int

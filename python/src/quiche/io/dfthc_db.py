@@ -12,14 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""
-Helpers to handle factorisation output database files.
-
-References
-----------
-.. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-"""
+"""Helpers to handle factorisation output database files."""
 
 import io
 import json
@@ -61,6 +54,11 @@ def read(path: str | Path, job_id: int) -> DFTHCHamiltonian:
         If no row with the given ``job_id`` exists in the database.
     ValueError
         If the job exists but its status is not ``"completed"``.
+
+    References
+    ----------
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
     path = Path(path)
     if not path.is_file():
