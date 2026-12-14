@@ -58,6 +58,7 @@ print("PauliWord:", pword)
 
 # %% [markdown]
 # ### 2.2.1. Convert to and from a string
+#
 # In QUICHE, we have two types of strings to represent Pauli strings, namely dense and
 # sparse strings.
 #
@@ -92,9 +93,10 @@ print("Sparse string:", pword.to_sparse_string())
 # %% [markdown]
 # ### 2.2.2. Convert a Pauli word to a matrix (`np.ndarray`)
 #
-# `PauliWord` supports the conversion of the Pauli string into a matrix with the
-# `.to_matrix` method. One can specify whether to ignore the idle qubits with the
-# identity operations or not.
+# `to_matrix` returns the matrix of a Pauli word. With `ignore_idle_qubits=False`,
+# `length` sets the number of qubits (by default, the highest target qubit + 1). With
+# `ignore_idle_qubits=True`, the identities on untargeted qubits are dropped, so the
+# matrix covers only the qubits the word acts on.
 
 # %%
 # Convert a Pauli word to a NumPy matrix with `to_matrix`.
@@ -161,6 +163,7 @@ print("PauliSum:", psum)
 
 # %% [markdown]
 # ### 2.3.2. Convert a `PauliSum` object to a matrix (`np.ndarray`)
+#
 # Similar to `PauliWord`, `PauliSum` supports the conversion of the sum of Pauli strings
 # into a matrix with the `.to_matrix` method.
 
@@ -169,7 +172,8 @@ print("PauliSum:", psum)
 print("NumPy matrix:\n", psum.to_matrix())
 
 # %% [markdown]
-# Additionally, one can obtain the 1-norm of the `PauliSum` object.
+# The `lam` property gives the 1-norm of the operator, including the identity
+# coefficient.
 
 # %%
 # Obtain the 1-norm of the PauliSum object.
