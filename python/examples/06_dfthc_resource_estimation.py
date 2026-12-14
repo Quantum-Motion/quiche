@@ -212,7 +212,8 @@ dfthc_ham = DFTHCHamiltonian(
 # ## 6.4. Building the walk operator
 #
 # `DFTHCWalkOperator.from_dfthc_hamiltonian` reads the shape from the Hamiltonian and
-# computes the data used by each QROM:
+# computes the data used by each QROM and QROAM:
+#
 # - `outer_data`: alias sampling data (alt, keep) for the weights of the outer terms,
 # loaded by the outer QROAM.
 # - `inner_data` and `sign_data`: alias sampling data for the weights $w^{(rc)}_b$ of

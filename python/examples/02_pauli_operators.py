@@ -93,7 +93,7 @@ print("Sparse string:", pword.to_sparse_string())
 # %% [markdown]
 # ### 2.2.2. Convert a Pauli word to a matrix (`np.ndarray`)
 #
-# `to_matrix` returns the matrix of a Pauli word. With `ignore_idle_qubits=False`,
+# `.to_matrix` returns the matrix of a Pauli word. With `ignore_idle_qubits=False`,
 # `length` sets the number of qubits (by default, the highest target qubit + 1). With
 # `ignore_idle_qubits=True`, the identities on untargeted qubits are dropped, so the
 # matrix covers only the qubits the word acts on.

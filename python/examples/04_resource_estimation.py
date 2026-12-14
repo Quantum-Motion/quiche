@@ -249,7 +249,7 @@ CALIBRATED_PARAMS = {
 # is the total synthesis error, shared equally between the rotations [[Ross and
 # Selinger (2016)](https://arxiv.org/abs/1403.2975)].
 #
-# **Physical metrics** (for surface code):
+# **Physical metrics** (for the surface code):
 #
 # - **Physical qubits**: The number of physical qubits for the data block and the magic
 # state factories.
@@ -393,7 +393,8 @@ plt.show()
 # individual angles can cancel or add up.
 # - Qubitisation needs more logical qubits than the product formulas at every accuracy,
 # and the gap grows with `angle_bits` (42 to 78 here, vs. 23). Trotterisation and
-# QDRIFT use the same qubits, so their points overlap.
+# QDRIFT both need 23 logical qubits at every accuracy, so their points lie on top of
+# each other in the middle plot.
 
 # %% [markdown]
 # ## 4.6. Cost vs. system size
@@ -481,7 +482,7 @@ plt.show()
 # $8\times$ at 5 orbitals. The calibrated number of steps doesn't grow with the system
 # size (it even drops to a single step at 5 orbitals): the 1-norm $\lambda$ of these
 # random Hamiltonians grows quickly, so $t = \pi/\lambda$ and the Trotter error of each
-# step shrink. Its runtime grows from about 30 to 3900 hours.
+# step shrink. Its runtime grows from about 30 to 3,900 hours.
 # - **QDRIFT** needs $3.5\times10^{13}$ to $5.9\times10^{16}$ T gates, and no magic
 # state factory in the search space can produce that many within the error budget, so
 # its physical metrics are missing. Its extrapolated number of samples grows quickly
@@ -501,7 +502,7 @@ plt.show()
 # different amounts, so equal bounds don't mean equal accuracy.
 # - **Qubitisation** has the lowest T count, runtime and spacetime volume in this
 # study, with about $8$ to $27\times$ fewer T gates than Trotterisation. Its price is
-# about $3\times$ more logical qubits, but only a modest increase in physical qubits.
+# about $3\times$ as many logical qubits, but only a modest increase in physical qubits.
 # - **Trotterisation**: A second-order product formula with a handful of steps is
 # enough for chemical accuracy on these systems.
 # - **QDRIFT**, as implemented in the Qualtran backend, is the most expensive method,
@@ -518,5 +519,5 @@ plt.show()
 # - The product formula T counts are dominated by rotation synthesis. A cheaper
 # synthesis method would narrow the gap to qubitisation.
 # - The random Hamiltonians have dense integrals, so real molecules have fewer terms at
-# the same size. A more compact block encoding, such as DF-THC (see the [DFTHC
+# the same size. A more compact block encoding, such as DFTHC (see the [DFTHC
 # tutorial](06_dfthc_resource_estimation)), would make qubitisation cheaper still.
