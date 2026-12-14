@@ -12,7 +12,7 @@ with QuEST. Sections build on each other, so we recommend reading them in order.
 
 | File | Topic | What it covers |
 | --- | --- | --- |
-| [01_loading_hamiltonians.py](01_loading_hamiltonians.py) | Loading Hamiltonians | Reading a `.fcidump` file into a `SecondQuantisedHamiltonian` with `quiche.io.fcidump`, and a Hamlib `.hdf5` dataset into a `PauliSum` with `quiche.io.hamlib`. |
+| [01_loading_hamiltonians.py](01_loading_hamiltonians.py) | Loading Hamiltonians | Reading a `.fcidump` file into a `SecondQuantisedHamiltonian` with `quiche.io.fcidump`, and a HamLib `.hdf5` dataset into a `PauliSum` with `quiche.io.hamlib`. |
 | [02_pauli_operators.py](02_pauli_operators.py) | Pauli operators | The `Pauli`, `PauliWord` and `PauliSum` classes: building operators, converting them to and from dense and sparse strings, converting them to matrices, the 1-norm, and splitting off the identity term. |
 | [03_fermion_to_qubit_mappings.py](03_fermion_to_qubit_mappings.py) | Fermion-to-qubit mappings | The Jordan-Wigner, Bravyi-Kitaev and Parity mappings in `quiche.chemistry`, Hartree-Fock states, and mapping a second-quantised Hamiltonian to a qubit Hamiltonian with `to_qubit_hamiltonian`. |
 | [04_resource_estimation.py](04_resource_estimation.py) | Resource estimation | The full `QPESpec` → Qualtran pipeline. Compares Trotterisation, QDRIFT and qubitisation on logical metrics (qubits, Toffoli and T counts) and physical surface code metrics, as the system size and the error budget change. |

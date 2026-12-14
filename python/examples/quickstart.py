@@ -20,7 +20,7 @@
 # setting up the phase estimation calculation, and finally dispatching to both backends.
 
 # %% [markdown]
-# This example uses the `H2.hdf5` dataset from [Hamlib](https://arxiv.org/abs/2306.13126),
+# This example uses the `H2.hdf5` dataset from [HamLib](https://arxiv.org/abs/2306.13126),
 # which is downloaded below if it isn't already present.
 
 # %%
@@ -37,7 +37,7 @@ if not Path("H2.hdf5").exists():
 # %% [markdown]
 # ## 1. Load a Hamiltonian
 #
-# QUICHE can open Hamiltonians from the [Hamlib](https://portal.nersc.gov/cfs/m888/dcamps/hamlib/)
+# QUICHE can open Hamiltonians from the [HamLib](https://portal.nersc.gov/cfs/m888/dcamps/hamlib/)
 # library and parse them into a {py:class}`~quiche.core.paulis.PauliSum`.
 
 

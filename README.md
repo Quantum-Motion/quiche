@@ -83,6 +83,6 @@ for background on its aims.
 <!-- readme-funding-end -->
 ---
 
-## License
+## Licence
 
 Copyright 2026 Quantum Motion Technologies Ltd. Licensed under the Apache License, Version 2.0.
