@@ -91,8 +91,8 @@ class PrepareUniformSuperpositionDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     size: int
@@ -191,8 +191,8 @@ class OuterPrepareDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -385,8 +385,8 @@ class OuterPrepareDFTHCAdjoint(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     prepare: OuterPrepareDFTHC
@@ -506,8 +506,8 @@ class InnerPrepareDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -759,8 +759,8 @@ class InnerPrepareDFTHCAdjoint(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     prepare: InnerPrepareDFTHC
@@ -826,8 +826,8 @@ class RotationPrepareDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
