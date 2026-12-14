@@ -71,8 +71,8 @@ class GivensLadder(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -178,8 +178,8 @@ class SpinSelectSwap(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
     """
 
     num_orbitals: int
@@ -272,8 +272,9 @@ class MajoranaDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+
     .. [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
        arXiv: 2605.30455.
     """
@@ -377,10 +378,11 @@ class RotatedMajorana(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-    .. [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
-       arXiv: 2605.30455.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+
+    [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
+    arXiv: 2605.30455.
     """
 
     num_orbitals: int
@@ -515,10 +517,11 @@ class SelectDFTHC(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-    .. [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
-       arXiv: 2605.30455.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+
+    [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
+    arXiv: 2605.30455.
     """
 
     num_orbitals: int

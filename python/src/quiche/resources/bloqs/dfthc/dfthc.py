@@ -159,10 +159,11 @@ class DFTHCInnerBlockEncoding(BlockEncoding):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-    .. [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
-       arXiv: 2605.30455.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+
+    [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
+    arXiv: 2605.30455.
     """
 
     num_orbitals: int
@@ -485,10 +486,11 @@ class DFTHCBlockEncoding(BlockEncoding):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
-    .. [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
-       arXiv: 2605.30455.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+
+    [Low2026] G. H. Low et al., "A Denser Planar Surface Code", May 28, 2026,
+    arXiv: 2605.30455.
     """
 
     num_orbitals: int
@@ -614,9 +616,8 @@ class DFTHCBlockEncoding(BlockEncoding):
 
         References
         ----------
-        .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-           by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
-           p. 041016, Oct. 2025.
+        [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+        Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
         """
         outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
@@ -934,8 +935,8 @@ class DFTHCWalkOperator(Bloq):
 
     References
     ----------
-    .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
-       Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
+    [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+    Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
 
     Examples
     --------
@@ -1065,9 +1066,8 @@ class DFTHCWalkOperator(Bloq):
 
         References
         ----------
-        .. [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure
-           by Spectral Amplification", Phys. Rev. X, vol. 15, no. 4,
-           p. 041016, Oct. 2025.
+        [Low2025] G. H. Low et al., "Fast Quantum Simulation of Electronic Structure by
+        Spectral Amplification", Phys. Rev. X, vol. 15, no. 4, p. 041016, Oct. 2025.
         """
         outer_weights = outer_qrom_weights(hamiltonian)
         tail_angles, tail_negative = tail_qrom_angles(hamiltonian)
