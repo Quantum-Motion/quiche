@@ -27,7 +27,7 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 <!-- changelog-released-start -->
 
 ## 0.2.0
-*Released 2026-12-14.*
+*Released 2026-12-15.*
 
 ### Added
 - Added top-level re-exports of `DFTHCHamiltonian`, `Mapping`, `Pauli`, `PauliSum`, `PauliWord`, `QPESpec`, `QualtranBackend`, `QuESTBackend` and `SecondQuantisedHamiltonian`.
