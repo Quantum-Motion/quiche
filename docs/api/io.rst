@@ -1,7 +1,7 @@
 quiche.io
 =========
 
-Hamlib
+HamLib
 ------
 
 .. automodule:: quiche.io.hamlib

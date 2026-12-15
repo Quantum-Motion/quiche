@@ -212,12 +212,21 @@ dfthc_ham = DFTHCHamiltonian(
 # ## 6.4. Building the walk operator
 #
 # `DFTHCWalkOperator.from_dfthc_hamiltonian` reads the shape from the Hamiltonian and
-# computes the data of two QROMs, with each Givens rotation angle of `B_ROT` bits. The
-# unit vectors are converted into Givens rotation angles and stored as the data of the
-# rotation QROM (`rotation_data`). The one-body matrix of the sum-of-squares form is
-# diagonalised, and the Givens angles of its eigenvectors, together with the $G_1$ bits
-# that flag the negative eigenvalues, are stored as the data of the inner QROM tail
-# (`tail_data`).
+# computes the data used by each QROM and QROAM:
+#
+# - `outer_data`: alias sampling data (alt, keep) for the weights of the outer terms,
+# loaded by the outer QROAM.
+# - `inner_data` and `sign_data`: alias sampling data for the weights $w^{(rc)}_b$ of
+# the squared factors, loaded by the inner QROAM, and their sign bits, applied when it
+# is uncomputed.
+# - `tail_data`: the Givens rotation angles of the eigenvectors of the sum-of-squares
+# one-body matrix, with the bits that flag its negative eigenvalues, loaded by the
+# tail of the inner QROM (`InnerQROMTail`).
+# - `rotation_data`: the Givens rotation angles of the unit vectors, loaded by the
+# rotation QROM.
+#
+# It also sets the normalisation $\Lambda$ (`normalisation_factor`, Eq. 33), half the sum
+# of the outer weights.
 
 # %%
 walk_kwargs = {
@@ -398,18 +407,18 @@ plt.show()
 # ### Does the Hamiltonian data matter?
 #
 # We used random factors, so it is worth checking that the Toffoli count doesn't depend
-# on them. QUICHE currently loads two sets of data from the Hamiltonian:
-#
-# - `rotation_data`: the Givens angles of the unit vectors, loaded by the rotation QROM
-# for the squared-factor terms.
-# - `tail_data`: the Givens angles and the $G_1$ sign bits of the one-body terms, loaded
-# by the tail of the inner QROM (`InnerQROMTail`).
-#
-# The alias sampling tables (alt, keep, sign) are still placeholders. Below, we replace
-# both data sets with placeholder data and compare the costs.
+# on them. Below, we replace all of the data loaded from the Hamiltonian with placeholder
+# data and compare the costs.
 
 # %%
-placeholder_walk = attrs.evolve(walk, rotation_data=None, tail_data=None)
+placeholder_walk = attrs.evolve(
+    walk,
+    outer_data=None,
+    inner_data=None,
+    sign_data=None,
+    tail_data=None,
+    rotation_data=None,
+)
 
 real_cost = get_cost_value(walk, QECGatesCost())
 placeholder_cost = get_cost_value(placeholder_walk, QECGatesCost())

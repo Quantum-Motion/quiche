@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Helpers to read and parse Hamlib Hamiltonians."""
+"""Helpers to read and parse HamLib Hamiltonians."""
 
 from pathlib import Path
 
@@ -25,7 +25,7 @@ from ._openfermion import _qubit_operator_to_pauli_sum
 
 
 def read_dataset(path: str | Path, key: str) -> str:
-    """Read and decode a dataset from a Hamlib HDF5 file."""
+    """Read and decode a dataset from a HamLib HDF5 file."""
     with h5py.File(path, "r") as file:
         data = file[key][()]
 
@@ -33,6 +33,6 @@ def read_dataset(path: str | Path, key: str) -> str:
 
 
 def parse(text: str) -> PauliSum:
-    """Parse a Hamlib Hamiltonian string into a PauliSum."""
+    """Parse a HamLib Hamiltonian string into a PauliSum."""
     operator = QubitOperator(text)
     return _qubit_operator_to_pauli_sum(operator)

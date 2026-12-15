@@ -12,18 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
-# The test data used in this file is part of the Hamlib dataset, available at
+# The test data used in this file is part of the HamLib dataset, available at
 # `https://portal.nersc.gov/cfs/m888/dcamps/hamlib/`. We do not claim copyright ownership
 # over this data. All rights remain with the respective owners.
 #
-# For more information about Hamlib see ref. [1].
+# For more information about HamLib see ref. [1].
 #
 # References:
 # [1] N. P. Sawaya et al., 'HamLib: A library of Hamiltonians for benchmarking quantum
 #     algorithms and hardware', Quantum, vol. 8, p. 1559, Dec. 2024, doi:
 #     10.22331/q-2024-12-11-1559.
 
-"""Tests for Hamlib module."""
+"""Tests for hamlib module."""
 
 # ruff: noqa: E501
 
@@ -183,7 +183,7 @@ def test_hamlib_parsing(
     expected_targets: tuple[tuple[int, ...], ...],
     expected_paulis: tuple[tuple[str, ...], ...],
 ):
-    """Test Hamlib parsing matches expected output data."""
+    """Test HamLib parsing matches expected output data."""
     expected_words = tuple(
         PauliWord(
             paulis=tuple(Pauli(p) for p in paulis),

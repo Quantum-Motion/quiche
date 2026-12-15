@@ -54,7 +54,7 @@
 # ## 5.2. Setup
 #
 # We use the minimal-basis hydrogen molecule ($\mathrm{H}_2$, 2 spatial orbitals, 4
-# qubits) from [01_loading_hamiltonians.py](01_loading_hamiltonians), generated using
+# qubits) from [loading Hamiltonians](01_loading_hamiltonians), generated using
 # ORCA with the STO-3G basis set, as our test system, with the Jordan-Wigner mapping and
 # the Hartree-Fock (HF) initial state. We compare five (QPE, simulation) combinations
 # supported by the QuEST backend.

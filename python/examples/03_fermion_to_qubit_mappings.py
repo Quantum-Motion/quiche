@@ -16,14 +16,13 @@
 # %% [markdown]
 # # 3. Fermion-to-qubit mappings
 #
-# To perform chemical calculations on a quantum computer, one needs to map the fermions
-# to qubits. In QUICHE, one can use the `quiche.chemistry` module. In this tutorial, we
-# cover three fermion-to-qubit mappings: the Jordan-Wigner, Bravyi-Kitaev and Parity
-# mappings.
+# To run chemistry calculations on a quantum computer, fermionic states and operators
+# must be mapped to qubits. This tutorial covers the three mappings in
+# `quiche.chemistry`: Jordan-Wigner, Bravyi-Kitaev and Parity.
 #
-# Furthermore, we explore how to use the `.to_qubit_hamiltonian` method of
-# `SecondQuantisedHamiltonian` to apply a fermion-to-qubit mapping and construct the
-# qubit Hamiltonian from the second-quantised Hamiltonian.
+# We then use the `.to_qubit_hamiltonian` method of `SecondQuantisedHamiltonian` to
+# apply a fermion-to-qubit mapping and construct the qubit Hamiltonian from the
+# second-quantised Hamiltonian.
 
 # %% [markdown]
 # Below are the short descriptions of the fermion-to-qubit mappings:
@@ -47,8 +46,8 @@
 # %% [markdown]
 # ## 3.1. `quiche.chemistry`: Fermion-to-qubit mappings
 #
-# The `quiche.chemistry` module contains various functions to obtain the occupation
-# basis state and map into other bases.
+# The `quiche.chemistry` module provides functions that build an occupation basis state
+# and map it to each qubit basis.
 
 # %%
 from quiche.chemistry import (
@@ -69,9 +68,8 @@ num_spin_orbitals = n_orb * 2
 
 # %%
 # Fermion-to-qubit mapping.
-# The HF state is the occupation basis state.
-# `get_hf_state` gives you the HF ground state, in which the lowest energy
-# spin orbitals are occupied.
+# `get_hf_state` returns the Hartree-Fock occupation state, with the lowest-energy
+# spin orbitals occupied. The other functions map it to each qubit basis.
 hf_state = get_hf_state(num_electrons, num_spin_orbitals)
 bk_state = get_bk_state(hf_state)
 jw_state = get_jw_state(hf_state)
@@ -82,8 +80,8 @@ print("JW state:", jw_state)
 print("Parity state:", parity_state)
 
 # %% [markdown]
-# To use a basis state as the initial state of a phase estimation calculation, one can
-# define a `BitstringStateprep`.
+# To use a basis state as the initial state of a phase estimation calculation, define a
+# `BitstringStateprep`:
 
 # %%
 from quiche.algorithms import BitstringStateprep
@@ -97,7 +95,7 @@ hf = BitstringStateprep.hartree_fock(
 print("HF state (BK):", hf.bitstring)
 
 # %% [markdown]
-# Furthermore, one can define the state directly from an occupation vector.
+# We can also build the state directly from an occupation vector:
 
 # %%
 state = BitstringStateprep.occupation((0, 1, 1, 0), Mapping.BravyiKitaev)
@@ -106,13 +104,11 @@ print("State (BK):", state.bitstring)
 # %% [markdown]
 # ## 3.2. Mapping the second-quantised Hamiltonian into a qubit Hamiltonian
 #
-# One can map the second-quantised Hamiltonian into a qubit Hamiltonian with the
-# built-in `.to_qubit_hamiltonian` method. One can specify the fermion-to-qubit mapping
-# as an argument.
+# The `.to_qubit_hamiltonian` method maps the second-quantised Hamiltonian to a qubit
+# Hamiltonian, with the fermion-to-qubit mapping passed as an argument.
 #
-# For the purpose of demonstration, we implemented methods to generate random
-# second-quantised Hamiltonians for real-valued spatial orbitals in the
-# `random_hamiltonian` module
+# For demonstration, the `random_hamiltonian` module generates random second-quantised
+# Hamiltonians for real-valued spatial orbitals.
 
 # %%
 import numpy as np
