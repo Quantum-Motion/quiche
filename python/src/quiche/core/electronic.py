@@ -15,6 +15,7 @@
 """Structures for specifying electronic systems."""
 
 from functools import cached_property
+from itertools import permutations
 from typing import Self
 
 import numpy as np
@@ -32,13 +33,8 @@ from quiche.chemistry import Mapping
 from quiche.core.paulis import PauliSum
 
 
-class SecondQuantisedHamiltonian(BaseModel):
-    """
-    Class encompassing a second quantisation electronic Hamiltonian.
-
-    One body integrals are indexed `h[p, q]` and two body integrals are in chemist
-    notation, `h[p, q, r, s] = (pq|rs)`, over spatial orbitals.
-    """
+class _ElectronicIntegrals(BaseModel):
+    """Validated molecular integrals shared by the electronic Hamiltonians."""
 
     model_config = ConfigDict(frozen=True, arbitrary_types_allowed=True)
 
@@ -104,13 +100,47 @@ class SecondQuantisedHamiltonian(BaseModel):
             error_msg = "The number of electrons must be non-negative."
             raise ValueError(error_msg)
 
-        if self.num_electrons > self.num_spin_orbitals:
+        if self.num_electrons > 2 * self.one_body.shape[0]:
             error_msg = (
                 "The number of electrons must not exceed the number of spin orbitals."
             )
             raise ValueError(error_msg)
 
         return self
+
+    def __eq__(self, other: object) -> bool:
+        """Compare two Hamiltonians of the same class."""
+        if not isinstance(other, type(self)):
+            return NotImplemented
+
+        return (
+            self.num_electrons == other.num_electrons
+            and self.core_energy == other.core_energy
+            and np.array_equal(self.one_body, other.one_body)
+            and np.array_equal(self.two_body, other.two_body)
+        )
+
+    def __hash__(self) -> int:
+        """Hash the integrals, electron count and core energy."""
+        return hash(
+            (
+                self.num_electrons,
+                self.core_energy,
+                self.one_body.shape,
+                self.one_body.tobytes(),
+                self.two_body.shape,
+                self.two_body.tobytes(),
+            )
+        )
+
+
+class SecondQuantisedHamiltonian(_ElectronicIntegrals):
+    """
+    Class encompassing a second quantisation electronic Hamiltonian.
+
+    One body integrals are indexed `h[p, q]` and two body integrals are in chemist
+    notation, `h[p, q, r, s] = (pq|rs)`, over spatial orbitals.
+    """
 
     @computed_field
     @cached_property
@@ -124,31 +154,6 @@ class SecondQuantisedHamiltonian(BaseModel):
         """Number of spin orbitals."""
         return 2 * self.num_spatial_orbitals
 
-    def __eq__(self, other: object) -> bool:
-        """Compare two SecondQuantisedHamiltonians."""
-        if not isinstance(other, SecondQuantisedHamiltonian):
-            return NotImplemented
-
-        return (
-            self.num_electrons == other.num_electrons
-            and self.core_energy == other.core_energy
-            and np.array_equal(self.one_body, other.one_body)
-            and np.array_equal(self.two_body, other.two_body)
-        )
-
-    def __hash__(self) -> int:
-        """Hash a SecondQuantisedHamiltonian."""
-        return hash(
-            (
-                self.num_electrons,
-                self.core_energy,
-                self.one_body.shape,
-                self.one_body.tobytes(),
-                self.two_body.shape,
-                self.two_body.tobytes(),
-            )
-        )
-
     def to_qubit_hamiltonian(self, mapping: Mapping) -> PauliSum:
         """Get the qubit Hamiltonian after applying fermion-to-qubit mapping."""
         # Lazily import openfermion wrappers, only used here
@@ -157,6 +162,121 @@ class SecondQuantisedHamiltonian(BaseModel):
         )
 
         return _second_quantised_to_pauli_sum(self, mapping)
+
+
+class FirstQuantisedHamiltonian(_ElectronicIntegrals):
+    r"""
+    Class encompassing a first quantisation electronic Hamiltonian.
+
+    Each of the :math:`N` electrons has its own register, which stores the index of the
+    spatial orbital it occupies. Over :math:`D` orthonormal spatial orbitals, the
+    Hamiltonian is (eq. (1) of [Ivanov2026]_)
+
+    .. math::
+
+        H = \alpha I + \sum_{i} (T)_i
+            + \frac{1}{2} \sum_{i \neq j} \sum_{pqrs} h_{pqrs} (E_{pq})_i (E_{rs})_j,
+
+    where :math:`(X)_i` acts with :math:`X` on electron :math:`i` and
+    :math:`E_{pq} = |p\rangle\langle q|`. The integrals are the same as in
+    :class:`SecondQuantisedHamiltonian`: `one_body` is :math:`T`, `two_body` is
+    :math:`h_{pqrs} = (pq|rs)` in chemist notation and `core_energy` is :math:`\alpha`.
+
+    Spin doesn't appear in the Hamiltonian or its registers, and neither does the
+    fermionic antisymmetry, which is a property of the wavefunction. The spectrum
+    therefore also contains unphysical energies, which can be lower than the electronic
+    ground state. Use :func:`quiche.chemistry.get_antisymmetric_basis` to restrict the
+    Hamiltonian to physical states.
+
+    Parameters
+    ----------
+    one_body : NDArray[np.float64]
+        Real array of shape ``(D, D)`` containing the one body integrals.
+    two_body : NDArray[np.float64]
+        Real array of shape ``(D, D, D, D)`` containing the two body integrals.
+    num_electrons : int
+        Number of electrons, :math:`N`. Must be non-negative and at most :math:`2D`.
+    core_energy : float, optional
+        Constant energy offset, by default 0.
+
+    References
+    ----------
+    .. [Ivanov2026] A. V. Ivanov et al., "Quantum Simulation of First-Quantised
+       Chemistry with a Sum-of-Squares Representation", Nov. 2026, arXiv:2611.24885.
+    """
+
+    @classmethod
+    def from_second_quantised(cls, hamiltonian: SecondQuantisedHamiltonian) -> Self:
+        """
+        Build the first-quantised form of a second-quantised Hamiltonian.
+
+        Parameters
+        ----------
+        hamiltonian : SecondQuantisedHamiltonian
+            Hamiltonian to convert. Its integrals are reused unchanged.
+
+        Returns
+        -------
+        Self
+            The first-quantised Hamiltonian for the same number of electrons.
+        """
+        return cls(
+            one_body=hamiltonian.one_body,
+            two_body=hamiltonian.two_body,
+            num_electrons=hamiltonian.num_electrons,
+            core_energy=hamiltonian.core_energy,
+        )
+
+    @computed_field
+    @cached_property
+    def num_orbitals(self) -> int:
+        """Number of spatial orbitals, :math:`D`."""
+        return self.one_body.shape[0]
+
+    @computed_field
+    @cached_property
+    def num_qubits_per_electron(self) -> int:
+        r"""Number of qubits in each electron register, :math:`\lceil\log_2 D\rceil`."""
+        return (self.num_orbitals - 1).bit_length()
+
+    @computed_field
+    @cached_property
+    def num_qubits(self) -> int:
+        r"""Number of wavefunction qubits, :math:`N \lceil \log_2 D \rceil`."""
+        return self.num_electrons * self.num_qubits_per_electron
+
+    def to_matrix(self) -> NDArray[np.float64]:
+        """
+        Get the dense matrix of the Hamiltonian.
+
+        Basis states are ordered lexicographically in the orbital indices
+        ``(p_0, ..., p_{N-1})``, with electron 0 the most significant. The dimension is
+        ``D**N``, without padding ``D`` to a power of two, so this is only practical for
+        small systems.
+
+        Returns
+        -------
+        NDArray[np.float64]
+            Real array of shape ``(D**N, D**N)``.
+        """
+        num_electrons = self.num_electrons
+        dim = self.num_orbitals**num_electrons
+
+        # Reshape the identity so that each column is a basis state with one axis per
+        # electron register; the last axis indexes the columns. Applying a term to
+        # electron i is then a contraction over axis i, done for all columns at once.
+        identity = np.eye(dim).reshape((self.num_orbitals,) * num_electrons + (dim,))
+        matrix = self.core_energy * identity
+
+        for i in range(num_electrons):
+            term = np.tensordot(self.one_body, identity, axes=(1, i))
+            matrix += np.moveaxis(term, 0, i)
+
+        for i, j in permutations(range(num_electrons), 2):
+            term = np.tensordot(self.two_body, identity, axes=((1, 3), (i, j)))
+            matrix += 0.5 * np.moveaxis(term, (0, 1), (i, j))
+
+        return matrix.reshape(dim, dim)
 
 
 class DFTHCHamiltonian(BaseModel):
