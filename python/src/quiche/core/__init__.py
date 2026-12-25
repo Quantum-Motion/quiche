@@ -16,12 +16,14 @@
 
 from .electronic import (
     DFTHCHamiltonian,
+    FirstQuantisedHamiltonian,
     SecondQuantisedHamiltonian,
 )
 from .paulis import Pauli, PauliSum, PauliWord
 
 __all__ = [
     "DFTHCHamiltonian",
+    "FirstQuantisedHamiltonian",
     "Pauli",
     "PauliSum",
     "PauliWord",
