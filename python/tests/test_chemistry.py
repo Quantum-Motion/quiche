@@ -14,10 +14,14 @@
 
 """Tests for chemistry module."""
 
+from math import comb
+
+import numpy as np
 import pytest
 
 from quiche.chemistry import (
     Mapping,
+    get_antisymmetric_basis,
     get_bk_state,
     get_hf_state,
     get_jw_state,
@@ -126,3 +130,52 @@ def test_get_qubit_state_invalid():
     """Validate invalid inputs for the generic fermion to qubit basis state mapping."""
     with pytest.raises(AssertionError):
         get_qubit_state([0, 1, 0], "not_a_mapping")  # ty: ignore[invalid-argument-type]
+
+
+@pytest.mark.parametrize(
+    ("num_orbitals", "num_spin_up", "num_spin_down", "error_msg"),
+    [
+        (0, 0, 0, "orbitals must be positive"),
+        (2, -1, 1, "each spin must be non-negative"),
+        (2, 1, -1, "each spin must be non-negative"),
+        (2, 3, 0, "each spin must not exceed number of orbitals"),
+        (2, 0, 3, "each spin must not exceed number of orbitals"),
+    ],
+)
+def test_get_antisymmetric_basis_invalid_cases(
+    num_orbitals: int, num_spin_up: int, num_spin_down: int, error_msg: str
+):
+    """Test input validation for the antisymmetric basis."""
+    with pytest.raises(ValueError, match=error_msg):
+        get_antisymmetric_basis(num_orbitals, num_spin_up, num_spin_down)
+
+
+def test_get_antisymmetric_basis_two_electrons():
+    """Check the bases of two electrons with the same and opposite spins."""
+    same_spin = get_antisymmetric_basis(2, 2, 0)
+    np.testing.assert_allclose(same_spin[:, 0], np.array([0, 1, -1, 0]) / np.sqrt(2))
+
+    opposite_spin = get_antisymmetric_basis(2, 1, 1)
+    np.testing.assert_allclose(opposite_spin, np.eye(4))
+
+
+@pytest.mark.parametrize(
+    ("num_orbitals", "num_spin_up", "num_spin_down"),
+    [(1, 0, 0), (3, 2, 1), (4, 3, 0), (3, 2, 2)],
+)
+def test_get_antisymmetric_basis_properties(
+    num_orbitals: int, num_spin_up: int, num_spin_down: int
+):
+    """Check the basis is complete, orthonormal and antisymmetric within each spin."""
+    num_electrons = num_spin_up + num_spin_down
+    num_states = comb(num_orbitals, num_spin_up) * comb(num_orbitals, num_spin_down)
+
+    basis = get_antisymmetric_basis(num_orbitals, num_spin_up, num_spin_down)
+
+    assert basis.shape == (num_orbitals**num_electrons, num_states)
+    np.testing.assert_allclose(basis.T @ basis, np.eye(num_states), atol=1e-12)
+
+    registers = basis.reshape((num_orbitals,) * num_electrons + (num_states,))
+    for i in range(num_electrons - 1):
+        if i != num_spin_up - 1:  # skip the pair with opposite spins
+            np.testing.assert_allclose(np.swapaxes(registers, i, i + 1), -registers)

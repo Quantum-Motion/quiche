@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 __all__ = [
     "DFTHCHamiltonian",
+    "FirstQuantisedHamiltonian",
     "Mapping",
     "Pauli",
     "PauliSum",
@@ -39,6 +40,7 @@ __all__ = [
 
 _REEXPORTS = {
     "DFTHCHamiltonian": ".core.electronic",
+    "FirstQuantisedHamiltonian": ".core.electronic",
     "Mapping": ".chemistry",
     "Pauli": ".core.paulis",
     "PauliSum": ".core.paulis",
@@ -63,6 +65,7 @@ if TYPE_CHECKING:
     from .chemistry import Mapping
     from .core.electronic import (
         DFTHCHamiltonian,
+        FirstQuantisedHamiltonian,
         SecondQuantisedHamiltonian,
     )
     from .core.paulis import Pauli, PauliSum, PauliWord

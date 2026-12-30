@@ -11,6 +11,8 @@ Versioning based on [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- Added `FirstQuantisedHamiltonian` class, with a `from_second_quantised` constructor, wavefunction qubit counts and `to_matrix`.
+- Added `quiche.chemistry.get_antisymmetric_basis` to get a basis of the physical (antisymmetric) states in first quantisation.
 
 ### Changed
 

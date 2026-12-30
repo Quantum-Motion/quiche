@@ -16,7 +16,8 @@
 
 from collections.abc import Sequence
 from enum import StrEnum, auto
-from math import ceil, log2
+from itertools import combinations, permutations
+from math import ceil, comb, factorial, log2, sqrt
 from typing import Literal, assert_never
 
 import numpy as np
@@ -181,3 +182,95 @@ def get_qubit_state(
             return get_parity_state(occupation)
         case _:
             assert_never(mapping)
+
+
+def _single_spin_antisymmetric_basis(
+    num_orbitals: int, num_electrons: int
+) -> NDArray[np.float64]:
+    """
+    Get the Slater determinants of same-spin electrons in first quantisation.
+
+    Parameters
+    ----------
+    num_orbitals : int
+        Number of spatial orbitals.
+    num_electrons : int
+        Number of electrons, all with the same spin.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Real array of shape ``(D**n, comb(D, n))`` for ``n`` electrons in ``D``
+        orbitals, with one normalised determinant per column.
+    """
+    basis = np.zeros((num_orbitals**num_electrons, comb(num_orbitals, num_electrons)))
+    amplitude = 1 / sqrt(factorial(num_electrons))
+
+    for column, occupied in enumerate(combinations(range(num_orbitals), num_electrons)):
+        # `occupied` is in increasing order, so the sign of each permutation is the
+        # parity of its number of inversions.
+        for orbitals in permutations(occupied):
+            inversions = sum(p > q for p, q in combinations(orbitals, 2))
+            row = 0
+            for orbital in orbitals:
+                row = row * num_orbitals + orbital
+            basis[row, column] = (-1) ** inversions * amplitude
+
+    return basis
+
+
+def get_antisymmetric_basis(
+    num_orbitals: int, num_spin_up: int, num_spin_down: int
+) -> NDArray[np.float64]:
+    r"""
+    Get an orthonormal basis of the physical states in first quantisation.
+
+    The Hamiltonian is spin-free, so electrons can be assigned a fixed spin: the first
+    `num_spin_up` registers hold the spin-up electrons and the rest hold the spin-down
+    ones. Physical states are then antisymmetric under exchange of any two electrons
+    with the same spin.
+
+    For a first-quantised Hamiltonian matrix :math:`H` and the basis :math:`B` returned
+    here, :math:`B^T H B` has the same eigenvalues as the second-quantised Hamiltonian
+    restricted to the same number of spin-up and spin-down electrons.
+
+    Parameters
+    ----------
+    num_orbitals : int
+        Number of spatial orbitals, :math:`D`.
+    num_spin_up : int
+        Number of spin-up electrons, :math:`N_\uparrow`.
+    num_spin_down : int
+        Number of spin-down electrons, :math:`N_\downarrow`.
+
+    Returns
+    -------
+    NDArray[np.float64]
+        Real array of shape :math:`(D^{N_\uparrow + N_\downarrow},
+        \binom{D}{N_\uparrow} \binom{D}{N_\downarrow})` with orthonormal columns. Rows
+        are ordered as in :meth:`quiche.core.FirstQuantisedHamiltonian.to_matrix`.
+
+    Raises
+    ------
+    ValueError
+        If `num_orbitals` is less than 1, or if `num_spin_up` or `num_spin_down` is
+        negative or greater than `num_orbitals`.
+    """
+    if num_orbitals < 1:
+        error_msg = "Number of orbitals must be positive."
+        raise ValueError(error_msg)
+
+    if min(num_spin_up, num_spin_down) < 0:
+        error_msg = "Number of electrons of each spin must be non-negative."
+        raise ValueError(error_msg)
+
+    if max(num_spin_up, num_spin_down) > num_orbitals:
+        error_msg = (
+            "Number of electrons of each spin must not exceed number of orbitals."
+        )
+        raise ValueError(error_msg)
+
+    return np.kron(
+        _single_spin_antisymmetric_basis(num_orbitals, num_spin_up),
+        _single_spin_antisymmetric_basis(num_orbitals, num_spin_down),
+    )
